@@ -509,6 +509,8 @@ topics: [
 ]}
 ],
 
+/* Inhalte, die ausschließlich aus Lauras Mitschrift stammen (nicht von den Folien) */
+notesOnly: ["r1e5","r3e1","r4e1","r7e6","r8e9","r9e2","r12e20","c7e5","c8e3","c9e1","c9e5","r4q2","r9q0","c8q5"],
 glossary: [
  ['sitemap','Seitenstruktur / Sitemap'],['wireframe','Drahtgitter-Entwurf, Wireframe'],['user flow','Nutzerfluss'],['persona','Persona (fiktives Nutzerprofil)'],['moodboard','Stimmungscollage'],['brief / briefing','Briefing, Auftragsbeschreibung'],['lead','Interessent, Kundenkontakt'],['target audience','Zielgruppe'],['pain points','Probleme, Schmerzpunkte'],
  ['Law of Proximity','Gesetz der Nähe'],['Law of Similarity','Gesetz der Gleichheit / Ähnlichkeit'],['Law of Closure','Gesetz der Geschlossenheit'],['Law of Simplicity','Gesetz der Einfachheit'],['Law of Continuity','Gesetz der guten Fortsetzung / Kontinuität'],

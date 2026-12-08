@@ -100,6 +100,7 @@ details.it[open]>summary::after{transform:rotate(-135deg);top:26px}
 .src{display:block;font-size:13px;color:var(--mute);margin-top:8px}
 .src::before{content:"Quelle: "}
 .ex{display:inline-block;font:12px var(--display);color:var(--acc-ink);background:var(--acc-soft);border-radius:999px;padding:2px 9px;margin-left:7px;vertical-align:2px}
+.ex.nt{color:var(--ink);background:var(--panel);border:1px solid var(--line)}b.nt{font-weight:400;color:var(--acc-ink)}
 .exn{font-size:13.5px;color:var(--acc-ink);background:var(--acc-soft);border-radius:14px;padding:7px 12px;margin-top:10px}
 details.topic{border-radius:var(--R);margin-bottom:12px;padding:0 18px}
 details.topic>summary{list-style:none;cursor:pointer;padding:16px 0;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
@@ -223,7 +224,7 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(M
 
 /* ---------- Speicher (localStorage mit try/catch) ---------- */
 const KEY='klausur-lernbox.v1';
-let S={sem:1,subj:'dd',part:'all',cards:{},wrong:{}};
+let S={sem:1,subj:'dd',part:'all',cards:{},wrong:{},opt:{cards:1,quiz:1}};
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const save=()=>{S.t=Date.now();saveLocal();cloudPush();renderHead()};
@@ -233,7 +234,7 @@ const save=()=>{S.t=Date.now();saveLocal();cloudPush();renderHead()};
 const SB_URL='https://gqcisibgnwrhhewibfit.supabase.co';      // ← Project URL, z. B. https://xxxx.supabase.co
 const SB_KEY='sb_publishable_oxJUvJcDYNxfngizpvSRDA_1Mp0CZCe';      // ← publishable / anon key (darf öffentlich sein)
 const NAME_DOMAIN='lernbox.local';
-const SYNC=['sem','subj','part','cards','wrong','t'];
+const SYNC=['sem','subj','part','cards','wrong','opt','t'];
 let sb=null,me=null,pushT=null;
 try{if(SB_URL&&SB_KEY&&window.supabase)sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
 const userOf=u=>u&&u.email?u.email.split('@')[0]:'';
@@ -311,11 +312,11 @@ if(sb){
 /* ---------- Daten aufbereiten ---------- */
 function prep(sub){
   if(sub._ready)return;
-  sub.entries=[];sub.quiz=[];
+  sub.entries=[];sub.quiz=[];const NO=new Set(sub.notesOnly||[]);
   sub.topics.forEach(t=>{
     t.e.forEach((e,i)=>sub.entries.push({id:t.id+'e'+i,topic:t,term:e[0],q:e[1],a:e[2],src:e[3],x:e[4],k:e[5]||'',
-      hay:norm([e[0],e[1],strip(e[2]),e[5]||'',t.t].join(' '))}));
-    t.z.forEach((z,i)=>sub.quiz.push(Object.assign({id:t.id+'q'+i,topic:t},z)));
+      n:NO.has(t.id+'e'+i),hay:norm([e[0],e[1],strip(e[2]),e[5]||'',t.t].join(' '))}));
+    t.z.forEach((z,i)=>sub.quiz.push(Object.assign({id:t.id+'q'+i,topic:t,n:NO.has(t.id+'q'+i)},z)));
   });
   sub._ready=1;
 }
@@ -344,7 +345,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-part]');if
 /* ---------- Eintrag (aufklappbar) ---------- */
 const exNote=x=>typeof x==='string'?`<div class="exn">${esc(x)}</div>`:'';
 function entryHTML(e,open){
-  return `<details class="it" ${open?'open':''}><summary><span class="term">${esc(e.term)}</span>${e.x?'<span class="ex">Klausur</span>':''}<span class="q">${esc(e.q)}</span></summary>
+  return `<details class="it" ${open?'open':''}><summary><span class="term">${esc(e.term)}</span>${e.x?'<span class="ex">Klausur</span>':''}${e.n?'<span class="ex nt">Mitschrift</span>':''}<span class="q">${esc(e.q)}</span></summary>
   <div class="ans">${e.a}${exNote(e.x)}<span class="src">${esc(e.src)}</span></div></details>`;
 }
 
@@ -412,13 +413,16 @@ function pick(sub,deck,kind){
   if(deck==='wrong')return kind==='quiz'?sub.quiz.filter(x=>S.wrong[x.id]):[];
   return pool.filter(x=>x.topic.id===deck);
 }
+const useNotes=k=>!S.opt||S.opt[k]!==0;
+const setNotes=(k,on)=>{S.opt=Object.assign({cards:1,quiz:1},S.opt);S.opt[k]=on?1:0;save()};
+const noteBox=(id,on,txt,n)=>`<label class="row" style="margin:6px 0 4px;font-size:15px;gap:8px"><input type="checkbox" id="${id}" ${on?'checked':''} style="width:20px;height:20px;accent-color:var(--acc)"> ${txt} <span class="hint" style="margin:0">(${n})</span></label>`;
 /* Fehler aus dem Quiz als Karte */
 function quizAsCard(z){
   let back='';
   if(z.m==='mc')back=`<p><b>${esc(z.o[0])}</b></p>`;
   else if(z.m==='code')back=`<pre><code>${esc(z.c)}</code></pre>`;
   else back=`<ul>${z.p.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`;
-  return {id:z.id,topic:z.topic,term:'Quizfehler',q:z.q,a:(z.i?`<img src="${z.i}" alt="">`:'')+back,src:z.s,x:0,img:z.i};
+  return {id:z.id,topic:z.topic,n:z.n,term:'Quizfehler',q:z.q,a:(z.i?`<img src="${z.i}" alt="">`:'')+back,src:z.s,x:0,img:z.i};
 }
 
 /* ---------- 2 Karteikarten ---------- */
@@ -426,6 +430,7 @@ let K={deck:'all',onlyOpen:true,queue:[],pos:0};
 function cardPool(){
   const sub=cur();prep(sub);
   let p=K.deck==='wrong'?pick(sub,'wrong','quiz').map(quizAsCard):pick(sub,K.deck,'cards');
+  if(!useNotes('cards'))p=p.filter(c=>!c.n);
   return p;
 }
 function stats(p){let g=0,n=0;p.forEach(c=>{const s=S.cards[c.id];if(s==='g')g++;else if(s==='n')n++});return{g,n,u:p.length-g-n,t:p.length}}
@@ -436,16 +441,18 @@ function viewCards(){
   <div class="bar" aria-hidden="true"><i style="width:${st.t?st.g/st.t*100:0}%;background:var(--known)"></i><i style="width:${st.t?st.n/st.t*100:0}%;background:var(--again)"></i></div>
   <div class="legend"><span><span class="dot" style="background:var(--known)"></span>Gekonnt <b>${st.g}</b></span><span><span class="dot" style="background:var(--again)"></span>Nochmal <b>${st.n}</b></span><span><span class="dot" style="background:var(--line)"></span>Neu <b>${st.u}</b></span><span>von <b>${st.t}</b></span></div>
   <label class="row" style="margin:14px 0 4px;font-size:15px;gap:8px"><input type="checkbox" id="only" ${K.onlyOpen?'checked':''} style="width:20px;height:20px;accent-color:var(--acc)"> Gekonnte Karten auslassen</label>
+  ${noteBox('notesC',useNotes('cards'),'Mitschrift-Karten einbeziehen',(K.deck==='wrong'?pick(sub,'wrong','quiz'):pick(sub,K.deck,'cards')).filter(c=>c.n).length)}
   <div id="cardbox"></div>`;
   $('#deck').addEventListener('change',e=>{K.deck=e.target.value;startCards()});
   $('#only').addEventListener('change',e=>{K.onlyOpen=e.target.checked;startCards()});
-  if(!K.queue.length||K.started!==K.deck+K.onlyOpen)startCards(true);else drawCard();
+  $('#notesC').addEventListener('change',e=>{setNotes('cards',e.target.checked);startCards()});
+  if(!K.queue.length||K.started!==K.deck+K.onlyOpen+useNotes('cards'))startCards(true);else drawCard();
 }
 function startCards(noRerender){
   let p=cardPool();if(K.onlyOpen)p=p.filter(c=>S.cards[c.id]!=='g');
   /* Nochmal-Karten zuerst, dann neu */
   p=shuffle(p).sort((a,b)=>(S.cards[b.id]==='n')-(S.cards[a.id]==='n'));
-  K.queue=p;K.pos=0;K.flip=false;K.started=K.deck+K.onlyOpen;
+  K.queue=p;K.pos=0;K.flip=false;K.started=K.deck+K.onlyOpen+useNotes('cards');
   if(noRerender)drawCard();else viewCards();
 }
 function drawCard(){
@@ -459,7 +466,7 @@ function drawCard(){
   const c=K.queue[K.pos];
   box.innerHTML=`<div class="count"><span>Karte ${K.pos+1} von ${K.queue.length}</span><span>${S.cards[c.id]==='n'?'zuletzt: Nochmal':''}</span></div>
   <div class="card ${K.flip?'flip':''}" id="card" role="button" tabindex="0" aria-label="Karte umdrehen"><div class="in">
-   <div class="face"><span class="tp">${esc(sub.parts[c.topic.p])} · ${esc(c.topic.t)}</span>${c.img&&c.term==='Quizfehler'?`<img class="qimg" src="${c.img}" alt="">`:''}<div class="fq">${esc(c.q)}</div><span class="tap">Antippen zum Umdrehen</span></div>
+   <div class="face"><span class="tp">${esc(sub.parts[c.topic.p])} · ${esc(c.topic.t)}${c.n?' · <b class="nt">Mitschrift</b>':''}</span>${c.img&&c.term==='Quizfehler'?`<img class="qimg" src="${c.img}" alt="">`:''}<div class="fq">${esc(c.q)}</div><span class="tap">Antippen zum Umdrehen</span></div>
    <div class="face back"><span class="tp">${esc(c.term)}</span><div class="ans">${c.a}${exNote(c.x)}<span class="src">${esc(c.src)}</span></div></div>
   </div></div>
   <div class="row"><button class="btn again" id="no" ${K.flip?'':'disabled'}>Nochmal</button><button class="btn known" id="yes" ${K.flip?'':'disabled'}>Gekonnt</button></div>`;
@@ -478,16 +485,19 @@ const typeOf=z=>z.i&&z.m==='mc'?'img':z.m==='mc'?'mc':z.m;
 function viewQuiz(){
   const sub=cur();prep(sub);
   if(Q.run)return drawQ();
-  const avail=pick(sub,Q.deck,'quiz');
+  const all=pick(sub,Q.deck,'quiz');
+  const avail=useNotes('quiz')?all:all.filter(z=>!z.n);
   const pool=avail.filter(z=>Q.types[typeOf(z)]);
   const lbl={mc:'Multiple Choice',img:'Bildfragen',open:'Offene Fragen',code:'Code schreiben'};
   $('#view').innerHTML=`<h2 style="margin-top:4px">Prüfung üben</h2>
   <p class="hint">Bis zu 15 Fragen in zufälliger Reihenfolge, sofortiges Feedback, am Ende Punkte und Fehlerliste mit Folienverweis.</p>
   <label class="field"><span>Stoff</span><select id="qdeck">${decks(sub).map(([k,l])=>`<option value="${k}" ${Q.deck===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
   <div class="field"><span>Fragetypen</span><div class="chips" style="flex-wrap:wrap;padding:0">${Object.keys(lbl).map(k=>`<button class="chip" data-t="${k}" aria-pressed="${!!Q.types[k]}">${lbl[k]} <span style="opacity:.6">${avail.filter(z=>typeOf(z)===k).length}</span></button>`).join('')}</div></div>
+  ${noteBox('notesQ',useNotes('quiz'),'Mitschrift-Fragen einbeziehen',all.filter(z=>z.n).length)}
   <button class="btn pri" id="go" style="width:100%" ${pool.length?'':'disabled'}>${pool.length?`Quiz starten · ${Math.min(15,pool.length)} Fragen`:'Keine Fragen in dieser Auswahl'}</button>
   ${Object.keys(S.wrong).length?`<p class="hint" style="margin-top:16px">${Object.keys(S.wrong).length} Fragen in „Meine Fehler“. <a href="#" id="clrw">Liste leeren</a></p>`:''}`;
   $('#qdeck').addEventListener('change',e=>{Q.deck=e.target.value;viewQuiz()});
+  $('#notesQ').addEventListener('change',e=>{setNotes('quiz',e.target.checked);viewQuiz()});
   document.querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>{Q.types[b.dataset.t]=Q.types[b.dataset.t]?0:1;viewQuiz()}));
   $('#go').addEventListener('click',()=>{Q.run={qs:shuffle(pool).slice(0,15).map(z=>Object.assign({},z,{opts:z.o?shuffle(z.o):null})),i:0,score:0,miss:[],done:false,state:null};drawQ()});
   const cw=$('#clrw');if(cw)cw.addEventListener('click',e=>{e.preventDefault();S.wrong={};save();viewQuiz()});
