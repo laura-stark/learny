@@ -6,6 +6,7 @@
 (window.SUBJECTS = window.SUBJECTS || []).push({
 id: 'dd', sem: 1, name: 'Digital Design Skills', lang: 'en',
 parts: { R: 'Web Design · Ricardo', C: 'Web Coding · Carmen' },
+partShort: { R: 'Ricardo', C: 'Carmen' },
 info: [
   'Kursnote: 50 % Web Design (Ricardo) + 50 % Web Coding (Carmen). (VL01, Folie 1–18)',
   'Web Design: 50 % schriftliche Prüfung + 50 % Design Challenges. (VL01)',
