@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Klausur Lernbox</title>
+<meta name="claude:search" content="Mobile Lern- und Nachschlage-App für Studium: Stichwortsuche mit Synonymen und Glossar, aufklappbare Einträge mit Folienverweis, Karteikarten mit Gekonnt/Nochmal und Fortschritt, Quiz mit sofortigem Feedback und Fehlerliste. Ruhiges, helles oder dunkles Design mit fixer Navigation unten, ähnlich einer Lernkartei-App.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, calm: a study companion, nothing loud
+   IDEA a well-kept index-card box: tabs per subject, cards with a source line like a footnote
+   PICTURE the working thing itself: search + entries, one large card, one quiz question
+   COLOUR white / near-black ground, ink, one calm blue, amber only for exam hints
+   TYPE Inter for everything, JetBrains Mono for code
+   LAYOUT single 620px column; header with semester + subject, content, fixed bottom tab bar */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121417);--panel:light-dark(#f5f6f8,#1b1e23);--line:light-dark(#e3e6eb,#2c3038);
+--ink:light-dark(#1b1e24,#e8eaee);--mute:light-dark(#5d6470,#9aa1ad);
+--acc:light-dark(#2f53b5,#8aa6ff);--acc-soft:light-dark(#e9eefb,#1f2a47);
+--ok:light-dark(#1f7a4d,#6fd3a0);--ok-soft:light-dark(#e6f4ec,#16301f);
+--bad:light-dark(#b3261e,#ff9089);--bad-soft:light-dark(#fbeae8,#3a1c1a);
+--exam:light-dark(#8a5300,#f2c46b);--exam-soft:light-dark(#fff3dc,#33280f);
+--r:14px;--nav:64px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+.wrap{max-width:620px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left)) calc(var(--nav) + 32px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--line);margin:0 -16px 16px;padding-inline:16px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:22px;line-height:1.1;margin:0;letter-spacing:-.02em}
+h2{font-size:18px;margin:28px 0 10px;letter-spacing:-.01em}
+select,input,textarea,button{font:inherit;color:inherit}
+select{font-size:15px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 10px;min-height:40px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:transparent;border-radius:999px;padding:7px 14px;font-size:14px;min-height:38px;cursor:pointer;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip:disabled{opacity:.45;cursor:default}
+.lang{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-left:6px}
+.search{position:relative}
+.search input{width:100%;font-size:16px;padding:13px 44px 13px 16px;border-radius:var(--r);border:1px solid var(--line);background:var(--panel);min-height:48px}
+.search input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+.search input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:1px}
+.search button{position:absolute;right:4px;top:4px;width:40px;height:40px;border:0;background:none;color:var(--mute);font-size:20px;cursor:pointer}
+.hint{color:var(--mute);font-size:14px;margin:8px 2px}
+.meta{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mute);padding:0 2px 10px;margin-top:-2px}
+.meta b{color:var(--ink);font-weight:600}
+.sync{white-space:nowrap;background:none;border:0;padding:0;font:inherit;color:var(--acc);cursor:pointer}
+.sync.on{color:var(--ok)}.sync.err{color:var(--bad)}
+.fl{display:block;font-size:14px;font-weight:600;margin-top:10px}.fl input{display:block;width:100%;font-size:16px;font-family:inherit;padding:12px 14px;margin-top:6px;border-radius:var(--r);border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:48px}
+.xfer{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}.xfer[hidden]{display:none}
+.xin{background:var(--bg);width:100%;max-width:620px;max-height:90vh;overflow:auto;border-radius:16px 16px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+.xin .btn{width:100%;margin-top:4px}.xin h2{margin:0 0 4px}.xin h3{font-size:15px;margin:18px 0 4px}.xin textarea{width:100%;font:13px/1.4 "JetBrains Mono",monospace;padding:10px;border-radius:var(--r);border:1px solid var(--line);background:var(--panel);color:var(--ink);margin:8px 0;resize:vertical;word-break:break-all}
+table.dates{width:100%;border-collapse:collapse;font-size:15px}table.dates td{padding:8px 4px;border-top:1px solid var(--line)}table.dates td:last-child{text-align:right;color:var(--mute);white-space:nowrap}
+details.it{border-bottom:1px solid var(--line)}
+details.it>summary{list-style:none;cursor:pointer;padding:13px 28px 13px 2px;position:relative}
+details.it>summary::-webkit-details-marker{display:none}
+details.it>summary::after{content:"";position:absolute;right:6px;top:21px;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);transition:transform .2s}
+details.it[open]>summary::after{transform:rotate(-135deg);top:25px}
+.term{font-weight:600}
+.q{display:block;color:var(--mute);font-size:14px;margin-top:2px}
+.ans{padding:0 2px 16px;font-size:15.5px}
+.ans img,.qimg{display:block;max-width:100%;border-radius:10px;border:1px solid var(--line);margin:10px 0;cursor:zoom-in}
+.src{display:inline-block;font-size:13px;color:var(--mute);margin-top:8px}
+.src::before{content:"Quelle: "}
+.ex{display:inline-block;font-size:12px;font-weight:600;color:var(--exam);background:var(--exam-soft);border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+.exn{font-size:13.5px;color:var(--exam);background:var(--exam-soft);border-radius:8px;padding:6px 10px;margin-top:10px}
+details.topic{border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px;padding:0 14px;background:var(--bg)}
+details.topic>summary{list-style:none;cursor:pointer;padding:14px 0;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+details.topic>summary::-webkit-details-marker{display:none}
+details.topic>summary b{font-weight:600}
+details.topic>summary span{color:var(--mute);font-size:13px;white-space:nowrap}
+details.topic[open]>summary{border-bottom:1px solid var(--line)}
+details.topic .it:last-child{border-bottom:0}
+.who{font-size:12px;color:var(--mute);display:block;font-weight:400}
+pre{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;font:13.5px/1.5 "JetBrains Mono",ui-monospace,Consolas,monospace;white-space:pre;margin:10px 0}
+code{font:.92em "JetBrains Mono",ui-monospace,Consolas,monospace;background:var(--panel);border-radius:5px;padding:1px 4px;overflow-wrap:anywhere}
+pre code{background:none;padding:0}
+.info{background:var(--panel);border-radius:var(--r);padding:4px 16px}
+.info ul{margin:8px 0 12px;padding-left:18px;font-size:14.5px}
+table.gl{width:100%;border-collapse:collapse;font-size:15px}
+table.gl td{border-bottom:1px solid var(--line);padding:9px 4px;vertical-align:top}
+table.gl td:first-child{font-weight:600;width:46%}
+.empty{text-align:center;color:var(--mute);padding:40px 12px}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}
+.legend b{color:var(--ink)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:12px 18px;min-height:48px;font-weight:600;cursor:pointer;flex:1 1 0}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0c1224)}
+.btn.ok{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.btn.bad{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.btn.ghost{background:none;flex:none;font-weight:500}
+.btn:disabled{opacity:.4;cursor:default}
+.field{display:block;margin:14px 0}
+.field>span{display:block;font-size:14px;color:var(--mute);margin-bottom:6px}
+.field select{width:100%}
+.card{perspective:1400px;margin:14px 0 16px;cursor:pointer}
+.card .in{position:relative;min-height:340px;transition:transform .45s;transform-style:preserve-3d}
+.card.flip .in{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1px solid var(--line);border-radius:18px;padding:22px 20px;background:var(--bg);box-shadow:0 1px 0 var(--line);overflow-y:auto;display:flex;flex-direction:column}
+.face.back{transform:rotateY(180deg);background:var(--panel)}
+.face .tp{font-size:12.5px;color:var(--mute)}
+.face .fq{font-size:21px;line-height:1.3;font-weight:600;margin:auto 0;padding:16px 0;letter-spacing:-.01em}
+.face .tap{font-size:13px;color:var(--mute);text-align:center}
+.face .ans{padding:8px 0 0}
+.count{font-size:14px;color:var(--mute);display:flex;justify-content:space-between}
+.qhead{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute);margin:6px 0 8px}
+.qhead>*:last-child{white-space:nowrap}
+.qq{font-size:19px;font-weight:600;line-height:1.35;margin:6px 0 14px}
+.opt{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:13px 14px;margin:0 0 10px;min-height:52px;cursor:pointer;font-size:15.5px}
+.opt:hover:not(:disabled){border-color:var(--acc)}
+.opt.right{background:var(--ok-soft);border-color:var(--ok)}
+.opt.wrong{background:var(--bad-soft);border-color:var(--bad)}
+.opt:disabled{cursor:default;color:var(--ink)}
+.fb{border-radius:12px;padding:12px 14px;margin:6px 0 14px;font-size:15px}
+.fb.ok{background:var(--ok-soft);color:var(--ok)}
+.fb.bad{background:var(--bad-soft);color:var(--bad)}
+.fb .src{color:inherit;opacity:.85}
+textarea{width:100%;min-height:110px;font-size:16px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel);resize:vertical}
+textarea.mono{font:14px/1.5 "JetBrains Mono",ui-monospace,Consolas,monospace}
+.pts{list-style:none;padding:0;margin:8px 0 14px}
+.pts label{display:flex;gap:10px;align-items:flex-start;padding:9px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.pts input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--acc)}
+.score{font-size:52px;font-weight:700;letter-spacing:-.03em;line-height:1;margin:18px 0 4px}
+.mist{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:15px}
+.mist b{display:block;margin-bottom:4px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs div{max-width:620px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr)}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:var(--nav);color:var(--mute);text-decoration:none;font-size:12.5px;font-weight:500}
+nav.tabs a[aria-current=page]{color:var(--acc)}
+nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.lb{position:fixed;inset:0;z-index:20;background:rgb(0 0 0 / 88%);display:flex;align-items:center;justify-content:center;padding:16px}
+.lb img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
+.lb[hidden]{display:none}
+a{color:var(--acc)}
+@media (prefers-reduced-motion:reduce){.card .in{transition:none}details.it>summary::after{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="top">
+    <h1>Klausur Lernbox</h1>
+    <label><span class="sr" hidden>Semester</span><select id="sem" aria-label="Semester"></select></label>
+  </div>
+  <div class="chips" id="subjects" role="group" aria-label="Fach"></div>
+  <div class="meta"><span id="exam"></span><button class="sync" id="acct" type="button" hidden>Anmelden</button></div>
+</header>
+<main id="view"><p class="empty">Lädt …</p></main>
+</div>
+<nav class="tabs" aria-label="Bereiche"><div>
+  <a href="#nachschlagen" data-v="nachschlagen"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Nachschlagen</a>
+  <a href="#karten" data-v="karten"><svg viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="14" height="11" rx="2"/><path d="M7 3.5h11.5a2 2 0 0 1 2 2V14"/></svg>Karten</a>
+  <a href="#quiz" data-v="quiz"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4"/><path d="M12 16.8v.1"/></svg>Quiz</a>
+</div></nav>
+<div class="xfer" id="xfer" hidden role="dialog" aria-modal="true" aria-label="Lernstand übertragen"></div>
+<div class="lb" id="lb" hidden><img alt=""></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="data-dd.js"></script>
+<script>
+{
+/* ---------- Grunddaten ---------- */
+const SEMESTERS=[{id:1,name:'1. Semester'},{id:2,name:'2. Semester',off:1}];
+const PLANNED=[{id:'dd',name:'Digital Design',exam:'2027-01-20'},{id:'ma',name:'Mathe',exam:'2027-02-04'},{id:'swe',name:'Softwareentwicklung',exam:'2027-01-20'},{id:'de',name:'Data Engineering',exam:'2027-02-05'}];
+/* Termine aus Notion „Klausuren & Projekte“ */
+const daysTo=d=>{const t=new Date();t.setHours(0,0,0,0);return Math.round((new Date(d+'T00:00:00')-t)/864e5)};
+const fmtDate=d=>new Date(d+'T00:00:00').toLocaleDateString('de-AT',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
+const inDays=n=>n>1?`noch ${n} Tage`:n===1?'morgen':n===0?'heute':'vorbei';
+const SUBJ={};(window.SUBJECTS||[]).forEach(s=>SUBJ[s.id]=s);
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const strip=h=>String(h).replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+const norm=s=>String(s).toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[„“”‚‘’"'´`]/g,'');
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ---------- Speicher (localStorage mit try/catch) ---------- */
+const KEY='klausur-lernbox.v1';
+let S={sem:1,subj:'dd',part:'all',cards:{},wrong:{}};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{S.t=Date.now();saveLocal();cloudPush()};
+
+/* ---------- Login & Sync (Supabase) ----------
+   Benutzername + Passwort, keine E-Mail. Passwort vergessen = neues Konto. */
+const SB_URL='https://gqcisibgnwrhhewibfit.supabase.co';      // ← Project URL, z. B. https://xxxx.supabase.co
+const SB_KEY='sb_publishable_oxJUvJcDYNxfngizpvSRDA_1Mp0CZCe';      // ← publishable / anon key (darf öffentlich sein)
+const NAME_DOMAIN='lernbox.local';
+const SYNC=['sem','subj','part','cards','wrong','t'];
+let sb=null,me=null,pushT=null;
+try{if(SB_URL&&SB_KEY&&window.supabase)sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
+const userOf=u=>u&&u.email?u.email.split('@')[0]:'';
+function setAcct(txt,cls){const b=$('#acct');if(!b)return;b.textContent=txt;b.className='sync '+(cls||'')}
+const showMe=err=>setAcct('● '+userOf(me),err?'err':'on');
+function syncData(){const d={};SYNC.forEach(k=>d[k]=S[k]);return d}
+function takeSync(r){SYNC.forEach(k=>{if(r[k]!==undefined)S[k]=JSON.parse(JSON.stringify(r[k]))})}
+function cloudPush(){
+  if(!sb||!me)return;clearTimeout(pushT);
+  pushT=setTimeout(async()=>{
+    try{const {error}=await sb.from('lernstand').upsert({user_id:me.id,data:syncData(),updated_at:new Date().toISOString()});showMe(error)}
+    catch(e){showMe(1)}
+  },1000);
+}
+async function pull(firstMerge){
+  if(!sb||!me)return;
+  let res;try{res=await sb.from('lernstand').select('data').eq('user_id',me.id).maybeSingle()}catch(e){showMe(1);return}
+  if(res.error){showMe(1);return}
+  const r=res.data&&res.data.data;
+  if(!r){S.t=S.t||Date.now();cloudPush();showMe();return}
+  if(firstMerge){ /* erstes Mal auf diesem Gerät: Stände zusammenführen */
+    const newer=(r.t||0)>=(S.t||0);
+    const cards=newer?Object.assign({},S.cards,r.cards||{}):Object.assign({},r.cards||{},S.cards);
+    const wrong=Object.assign({},r.wrong||{},S.wrong);
+    if(newer)takeSync(r);
+    S.cards=cards;S.wrong=wrong;save();
+  }else if((r.t||0)>(S.t||0)){takeSync(r);saveLocal()}
+  else{if((r.t||0)<(S.t||0))cloudPush();showMe();return}
+  renderHead();if(firstMerge||location.hash!=='#quiz')route();showMe();
+}
+async function afterLogin(){const first=S.acct!==me.id;await pull(first);S.acct=me.id;saveLocal()}
+function openAcct(){
+  const d=$('#xfer');
+  if(me){
+    d.innerHTML=`<div class="xin"><h2>Angemeldet</h2><p class="hint">als <b class="un"></b>. Dein Lernstand wird automatisch gespeichert und ist auf jedem Gerät gleich, auf dem du dich anmeldest.</p>
+    <button class="btn" id="aout">Abmelden</button><button class="btn ghost" id="xclose">Schließen</button></div>`;
+    d.querySelector('.un').textContent=userOf(me);
+    $('#aout').onclick=async()=>{try{await sb.auth.signOut()}catch(e){}me=null;
+      S={sem:1,subj:S.subj,part:'all',cards:{},wrong:{}};saveLocal();setAcct('Anmelden');d.hidden=true;renderHead();route()};
+  }else{
+    d.innerHTML=`<div class="xin"><h2>Anmelden</h2><p class="hint">Mit Login ist dein Lernstand auf Handy und Laptop gleich.</p>
+    <label class="fl">Benutzername<input id="au" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+    <label class="fl">Passwort<input id="ap" type="password" autocomplete="current-password"></label>
+    <p class="hint" id="amsg" role="status"></p>
+    <button class="btn pri" id="ain">Anmelden</button><button class="btn" id="anew">Neues Konto erstellen</button>
+    <p class="hint">Passwort vergessen? Dann einfach ein neues Konto erstellen – der alte Lernstand ist damit weg.</p>
+    <button class="btn ghost" id="xclose">Schließen</button></div>`;
+    $('#ain').onclick=()=>auth('in');$('#anew').onclick=()=>auth('new');
+    $('#ap').addEventListener('keydown',e=>{if(e.key==='Enter')auth('in')});
+  }
+  d.hidden=false;
+  $('#xclose').onclick=()=>{d.hidden=true};
+  d.onclick=e=>{if(e.target===d)d.hidden=true};
+}
+async function auth(mode){
+  const u=$('#au').value.trim().toLowerCase(),p=$('#ap').value,msg=$('#amsg');
+  if(!/^[a-z0-9._-]{3,30}$/.test(u)){msg.textContent='Benutzername: 3–30 Zeichen, nur Buchstaben, Zahlen, Punkt, _ oder -.';return}
+  if(p.length<6){msg.textContent='Passwort: mindestens 6 Zeichen.';return}
+  msg.textContent='Einen Moment …';
+  const email=u+'@'+NAME_DOMAIN;let res;
+  try{res=mode==='new'?await sb.auth.signUp({email,password:p}):await sb.auth.signInWithPassword({email,password:p})}
+  catch(e){msg.textContent='Keine Verbindung. Bitte später nochmal.';return}
+  if(res.error){const m=res.error.message||'';
+    msg.textContent=/already|registered|exists/i.test(m)?'Dieser Benutzername ist schon vergeben.':/invalid login|credentials/i.test(m)?'Benutzername oder Passwort falsch.':'Hat nicht geklappt: '+m;return}
+  if(!res.data.session){msg.textContent='Konto erstellt, aber keine Anmeldung möglich (E-Mail-Bestätigung ist in Supabase noch eingeschaltet).';return}
+  me=res.data.user;$('#xfer').hidden=true;showMe();await afterLogin();
+}
+if(sb){
+  setAcct('Anmelden');$('#acct').hidden=false;
+  sb.auth.getSession().then(({data})=>{me=data&&data.session&&data.session.user;if(me){showMe();afterLogin()}}).catch(()=>{});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me)pull(false)});
+}
+
+/* ---------- Daten aufbereiten ---------- */
+function prep(sub){
+  if(sub._ready)return;
+  sub.entries=[];sub.quiz=[];
+  sub.topics.forEach(t=>{
+    t.e.forEach((e,i)=>sub.entries.push({id:t.id+'e'+i,topic:t,term:e[0],q:e[1],a:e[2],src:e[3],x:e[4],k:e[5]||'',
+      hay:norm([e[0],e[1],strip(e[2]),e[5]||'',t.t].join(' '))}));
+    t.z.forEach((z,i)=>sub.quiz.push(Object.assign({id:t.id+'q'+i,topic:t},z)));
+  });
+  sub._ready=1;
+}
+const cur=()=>SUBJ[S.subj];
+const inPart=t=>S.part==='all'||t.p===S.part;
+
+/* ---------- Kopf: Semester & Fach ---------- */
+function renderHead(){
+  $('#sem').innerHTML=SEMESTERS.map(s=>`<option value="${s.id}" ${s.off?'disabled':''} ${S.sem==s.id?'selected':''}>${esc(s.name)}${s.off?' (folgt)':''}</option>`).join('');
+  $('#subjects').innerHTML=PLANNED.map(p=>{const has=!!SUBJ[p.id];
+    return `<button class="chip" data-s="${p.id}" aria-pressed="${S.subj===p.id}" ${has?'':'disabled title="Material folgt"'}>${esc(p.name)}${has&&SUBJ[p.id].lang?`<span class="lang">${SUBJ[p.id].lang.toUpperCase()}</span>`:''}${has?'':' · folgt'}</button>`}).join('');
+  const p=PLANNED.find(x=>x.id===S.subj);
+  $('#exam').innerHTML=p&&p.exam?`Klausur ${esc(new Date(p.exam+"T00:00:00").toLocaleDateString("de-AT",{day:"2-digit",month:"2-digit"}))} · <b>${esc(inDays(daysTo(p.exam)))}</b>`:'';
+}
+$('#subjects').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b||b.disabled)return;S.subj=b.dataset.s;save();renderHead();route()});
+$('#acct').addEventListener('click',openAcct);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#xfer').hidden=true});
+$('#sem').addEventListener('change',e=>{S.sem=+e.target.value;save()});
+
+function partChips(){
+  const sub=cur();
+  return `<div class="chips" role="group" aria-label="Teil">${[['all','Alles'],['R',sub.parts.R],['C',sub.parts.C]].map(([k,l])=>`<button class="chip" data-part="${k}" aria-pressed="${S.part===k}">${esc(l)}</button>`).join('')}</div>`;
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-part]');if(!b)return;S.part=b.dataset.part;save();route()});
+
+/* ---------- Eintrag (aufklappbar) ---------- */
+const exNote=x=>typeof x==='string'?`<div class="exn">${esc(x)}</div>`:'';
+function entryHTML(e,open){
+  return `<details class="it" ${open?'open':''}><summary><span class="term">${esc(e.term)}</span>${e.x?'<span class="ex">Klausur</span>':''}<span class="q">${esc(e.q)}</span></summary>
+  <div class="ans">${e.a}${exNote(e.x)}<span class="src">${esc(e.src)}</span></div></details>`;
+}
+
+/* ---------- 1 Nachschlagen ---------- */
+let query='';
+function viewLookup(){
+  const sub=cur();prep(sub);
+  $('#view').innerHTML=`<div class="search"><input id="qs" type="search" placeholder="Stichwort suchen, z. B. Weißraum, sitemap, 404" value="${esc(query)}" autocomplete="off" enterkeyhint="search" aria-label="Suche"><button id="qx" aria-label="Suche leeren">×</button></div>
+  ${partChips()}<div id="res"></div>`;
+  const inp=$('#qs');
+  inp.addEventListener('input',()=>{query=inp.value;renderResults()});
+  $('#qx').addEventListener('click',()=>{query='';inp.value='';renderResults();inp.focus()});
+  renderResults();
+}
+function expandQuery(q,sub){
+  /* Synonyme: Glossar DE↔EN + Suchwörter */
+  const terms=new Set([norm(q)]);
+  const nq=norm(q);
+  (sub.glossary||[]).forEach(([en,de])=>{
+    const ne=norm(en),nd=norm(de);
+    if(nq.length>=3&&(nd.includes(nq)||ne.includes(nq))){en.split(/\s*\/\s*|\s*\(\s*|\)/).forEach(w=>{w=norm(w).trim();if(w.length>2)terms.add(w)})}
+  });
+  return [...terms];
+}
+function renderResults(){
+  const sub=cur(),box=$('#res');const q=query.trim();
+  const list=sub.entries.filter(e=>inPart(e.topic));
+  if(q.length>=2){
+    const terms=expandQuery(q,sub);
+    const words=norm(q).split(/\s+/).filter(Boolean);
+    const hits=list.map(e=>{let sc=0;
+        if(words.every(w=>e.hay.includes(w)))sc+=3+(norm(e.term).includes(norm(q))?5:0);
+        else if(terms.some(t=>e.hay.includes(t)))sc+=2;
+        return [sc,e]}).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+    const gl=(sub.glossary||[]).filter(([en,de])=>terms.some(t=>norm(en).includes(t)||norm(de).includes(t)));
+    box.innerHTML=(hits.length?`<p class="hint">${hits.length} Treffer${terms.length>1?' (inkl. Synonyme)':''}</p>`+hits.slice(0,60).map((e,i)=>entryHTML(e,i===0&&hits.length<4)).join(''):`<p class="empty">Nichts gefunden zu „${esc(q)}“.</p>`)
+      +(gl.length?`<h2>Glossar</h2><table class="gl">${gl.map(g=>`<tr><td>${esc(g[0])}</td><td>${esc(g[1])}</td></tr>`).join('')}</table>`:'');
+    return;
+  }
+  const exam=list.filter(e=>e.x);
+  const tops=sub.topics.filter(inPart);
+  box.innerHTML=`
+  <details class="topic"><summary><b>Klausurtermine</b><span>1. Semester</span></summary><div class="info"><table class="dates">${PLANNED.slice().sort((a,b)=>a.exam.localeCompare(b.exam)).map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(fmtDate(p.exam))}</td><td>${esc(inDays(daysTo(p.exam)))}</td></tr>`).join('')}</table></div></details>
+  <details class="topic"><summary><b>Klausur-Infos</b><span>Aufbau & Gewichtung</span></summary><div class="info"><ul>${sub.info.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div></details>
+  <h2>Typische Klausurfragen</h2><p class="hint">Markiert in Folien oder Mitschrift („important for exam“, „Questions for Klausur“).</p>
+  ${exam.map(e=>entryHTML(e)).join('')}
+  <h2>Wissen nach Thema</h2>
+  ${tops.map(t=>`<details class="topic"><summary><b>${esc(t.t)}<span class="who">${esc(sub.parts[t.p])} · ${esc(t.s)}</span></b><span>${t.e.length}</span></summary>${list.filter(e=>e.topic===t).map(e=>entryHTML(e)).join('')}</details>`).join('')}
+  ${sub.lang==='en'&&sub.glossary?`<h2>Glossar Englisch – Deutsch</h2><details class="topic"><summary><b>${sub.glossary.length} Begriffe</b><span>aufklappen</span></summary><table class="gl">${sub.glossary.map(g=>`<tr><td>${esc(g[0])}</td><td>${esc(g[1])}</td></tr>`).join('')}</table></details>`:''}`;
+}
+
+/* ---------- Kartenstapel (für Karten & Quiz) ---------- */
+function decks(sub){
+  const d=[['all','Ganzes Semester – gemischt'],['exam','Nur Klausur-Hinweise'],['wrong','Meine Fehler aus dem Quiz'],['R',sub.parts.R+' – gemischt'],['C',sub.parts.C+' – gemischt']];
+  sub.topics.forEach(t=>d.push([t.id,(t.p==='R'?'Ricardo · ':'Carmen · ')+t.t]));
+  return d;
+}
+function pick(sub,deck,kind){
+  const pool=kind==='quiz'?sub.quiz:sub.entries;
+  if(deck==='all')return pool;
+  if(deck==='R'||deck==='C')return pool.filter(x=>x.topic.p===deck);
+  if(deck==='exam')return pool.filter(x=>kind==='quiz'?x.topic.x:x.x);
+  if(deck==='wrong')return kind==='quiz'?sub.quiz.filter(x=>S.wrong[x.id]):[];
+  return pool.filter(x=>x.topic.id===deck);
+}
+/* Fehler aus dem Quiz als Karte */
+function quizAsCard(z){
+  let back='';
+  if(z.m==='mc')back=`<p><b>${esc(z.o[0])}</b></p>`;
+  else if(z.m==='code')back=`<pre><code>${esc(z.c)}</code></pre>`;
+  else back=`<ul>${z.p.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`;
+  return {id:z.id,topic:z.topic,term:'Quizfehler',q:z.q,a:(z.i?`<img src="${z.i}" alt="">`:'')+back,src:z.s,x:0,img:z.i};
+}
+
+/* ---------- 2 Karteikarten ---------- */
+let K={deck:'all',onlyOpen:true,queue:[],pos:0};
+function cardPool(){
+  const sub=cur();prep(sub);
+  let p=K.deck==='wrong'?pick(sub,'wrong','quiz').map(quizAsCard):pick(sub,K.deck,'cards');
+  return p;
+}
+function stats(p){let g=0,n=0;p.forEach(c=>{const s=S.cards[c.id];if(s==='g')g++;else if(s==='n')n++});return{g,n,u:p.length-g-n,t:p.length}}
+function viewCards(){
+  const sub=cur();prep(sub);
+  const p=cardPool(),st=stats(p);
+  $('#view').innerHTML=`<label class="field"><span>Stapel</span><select id="deck">${decks(sub).map(([k,l])=>`<option value="${k}" ${K.deck===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+  <div class="bar" aria-hidden="true"><i style="width:${st.t?st.g/st.t*100:0}%;background:var(--ok)"></i><i style="width:${st.t?st.n/st.t*100:0}%;background:var(--bad)"></i></div>
+  <div class="legend"><span><span class="dot" style="background:var(--ok)"></span>Gekonnt <b>${st.g}</b></span><span><span class="dot" style="background:var(--bad)"></span>Nochmal <b>${st.n}</b></span><span><span class="dot" style="background:var(--line)"></span>Neu <b>${st.u}</b></span><span>von <b>${st.t}</b></span></div>
+  <label class="row" style="margin:14px 0 4px;font-size:15px;gap:8px"><input type="checkbox" id="only" ${K.onlyOpen?'checked':''} style="width:20px;height:20px;accent-color:var(--acc)"> Gekonnte Karten auslassen</label>
+  <div id="cardbox"></div>`;
+  $('#deck').addEventListener('change',e=>{K.deck=e.target.value;startCards()});
+  $('#only').addEventListener('change',e=>{K.onlyOpen=e.target.checked;startCards()});
+  if(!K.queue.length||K.started!==K.deck+K.onlyOpen)startCards(true);else drawCard();
+}
+function startCards(noRerender){
+  let p=cardPool();if(K.onlyOpen)p=p.filter(c=>S.cards[c.id]!=='g');
+  /* Nochmal-Karten zuerst, dann neu */
+  p=shuffle(p).sort((a,b)=>(S.cards[b.id]==='n')-(S.cards[a.id]==='n'));
+  K.queue=p;K.pos=0;K.flip=false;K.started=K.deck+K.onlyOpen;
+  if(noRerender)drawCard();else viewCards();
+}
+function drawCard(){
+  const box=$('#cardbox');const sub=cur();
+  if(K.deck==='wrong'&&!K.queue.length&&!cardPool().length){box.innerHTML='<p class="empty">Noch keine Fehler gesammelt. Falsch beantwortete Quizfragen landen automatisch hier.</p>';return}
+  if(K.pos>=K.queue.length){const st=stats(cardPool());
+    box.innerHTML=`<div class="empty"><p style="font-size:20px;color:var(--ink);font-weight:600;margin:0 0 6px">Stapel durch</p><p>${st.g} von ${st.t} gekonnt.</p></div><div class="row"><button class="btn pri" id="again">Nochmal durchgehen</button><button class="btn" id="reset">Fortschritt dieses Stapels löschen</button></div>`;
+    $('#again').onclick=()=>startCards();
+    $('#reset').onclick=()=>{cardPool().forEach(c=>delete S.cards[c.id]);save();startCards()};
+    return}
+  const c=K.queue[K.pos];
+  box.innerHTML=`<div class="count"><span>Karte ${K.pos+1} von ${K.queue.length}</span><span>${S.cards[c.id]==='n'?'zuletzt: Nochmal':''}</span></div>
+  <div class="card ${K.flip?'flip':''}" id="card" role="button" tabindex="0" aria-label="Karte umdrehen"><div class="in">
+   <div class="face"><span class="tp">${esc(sub.parts[c.topic.p])} · ${esc(c.topic.t)}</span>${c.img&&c.term==='Quizfehler'?`<img class="qimg" src="${c.img}" alt="">`:''}<div class="fq">${esc(c.q)}</div><span class="tap">Antippen zum Umdrehen</span></div>
+   <div class="face back"><span class="tp">${esc(c.term)}</span><div class="ans">${c.a}${exNote(c.x)}<span class="src">${esc(c.src)}</span></div></div>
+  </div></div>
+  <div class="row"><button class="btn bad" id="no" ${K.flip?'':'disabled'}>Nochmal</button><button class="btn ok" id="yes" ${K.flip?'':'disabled'}>Gekonnt</button></div>`;
+  const card=$('#card');
+  const flip=()=>{K.flip=!K.flip;card.classList.toggle('flip',K.flip);$('#no').disabled=$('#yes').disabled=!K.flip};
+  card.addEventListener('click',e=>{if(e.target.tagName==='IMG'&&K.flip)return;flip()});
+  card.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();flip()}});
+  $('#yes').onclick=()=>{S.cards[c.id]='g';save();K.pos++;K.flip=false;viewCards()};
+  $('#no').onclick=()=>{S.cards[c.id]='n';save();
+    const back=Math.min(K.queue.length,K.pos+4);K.queue.splice(back,0,c);K.pos++;K.flip=false;viewCards()};
+}
+
+/* ---------- 3 Quiz ---------- */
+let Q={deck:'all',types:{mc:1,img:1,open:1,code:1},run:null};
+const typeOf=z=>z.i&&z.m==='mc'?'img':z.m==='mc'?'mc':z.m;
+function viewQuiz(){
+  const sub=cur();prep(sub);
+  if(Q.run)return drawQ();
+  const avail=pick(sub,Q.deck,'quiz');
+  const pool=avail.filter(z=>Q.types[typeOf(z)]);
+  const lbl={mc:'Multiple Choice',img:'Bildfragen',open:'Offene Fragen',code:'Code schreiben'};
+  $('#view').innerHTML=`<h2 style="margin-top:4px">Prüfung üben</h2>
+  <p class="hint">Bis zu 15 Fragen in zufälliger Reihenfolge, sofortiges Feedback, am Ende Punkte und Fehlerliste mit Folienverweis.</p>
+  <label class="field"><span>Stoff</span><select id="qdeck">${decks(sub).map(([k,l])=>`<option value="${k}" ${Q.deck===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+  <div class="field"><span>Fragetypen</span><div class="chips" style="flex-wrap:wrap;padding:0">${Object.keys(lbl).map(k=>`<button class="chip" data-t="${k}" aria-pressed="${!!Q.types[k]}">${lbl[k]} <span style="opacity:.6">${avail.filter(z=>typeOf(z)===k).length}</span></button>`).join('')}</div></div>
+  <button class="btn pri" id="go" style="width:100%" ${pool.length?'':'disabled'}>${pool.length?`Quiz starten · ${Math.min(15,pool.length)} Fragen`:'Keine Fragen in dieser Auswahl'}</button>
+  ${Object.keys(S.wrong).length?`<p class="hint" style="margin-top:16px">${Object.keys(S.wrong).length} Fragen in „Meine Fehler“. <a href="#" id="clrw">Liste leeren</a></p>`:''}`;
+  $('#qdeck').addEventListener('change',e=>{Q.deck=e.target.value;viewQuiz()});
+  document.querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>{Q.types[b.dataset.t]=Q.types[b.dataset.t]?0:1;viewQuiz()}));
+  $('#go').addEventListener('click',()=>{Q.run={qs:shuffle(pool).slice(0,15).map(z=>Object.assign({},z,{opts:z.o?shuffle(z.o):null})),i:0,score:0,miss:[],done:false,state:null};drawQ()});
+  const cw=$('#clrw');if(cw)cw.addEventListener('click',e=>{e.preventDefault();S.wrong={};save();viewQuiz()});
+}
+function drawQ(){
+  const R=Q.run,sub=cur();
+  if(R.i>=R.qs.length)return drawEnd();
+  const z=R.qs[R.i];const st=R.state;
+  let body='';
+  if(z.m==='mc'){
+    body=z.opts.map((o,k)=>{let cls='';if(st){if(o===z.o[0])cls='right';else if(st.pick===k)cls='wrong'}
+      return `<button class="opt ${cls}" data-k="${k}" ${st?'disabled':''}>${esc(o)}</button>`}).join('');
+    if(st)body+=`<div class="fb ${st.ok?'ok':'bad'}">${st.ok?'Richtig.':'Leider falsch. Richtig ist: <b>'+esc(z.o[0])+'</b>'}<br><span class="src">${esc(z.s)}</span></div>`;
+  }else{
+    const code=z.m==='code';
+    body=`<textarea id="ta" class="${code?'mono':''}" placeholder="${code?'Code hier schreiben (oder auf Papier) …':'Antwort in Stichworten (optional, auch auf Papier) …'}" spellcheck="false">${esc(st?st.txt:'')}</textarea>`;
+    if(!st)body+=`<button class="btn pri" id="show" style="width:100%;margin-top:10px">Lösung zeigen</button>`;
+    else{
+      body+=code?`<p class="hint">Musterlösung aus den Folien:</p><pre><code>${esc(z.c)}</code></pre>`
+        :`<p class="hint">Was hattest du? Abhaken:</p><ul class="pts">${z.p.map((p,k)=>`<li><label><input type="checkbox" data-pt="${k}">${esc(p)}</label></li>`).join('')}</ul>`;
+      if(z.si)body+=`<img class="qimg" src="${z.si}" alt="Lösungsbild">`;
+      body+=`<p class="src">${esc(z.s)}</p>`;
+      body+=st.grade==null?`<div class="row" style="margin-top:12px"><button class="btn bad" data-g="0">Falsch</button><button class="btn" data-g="0.5">Teilweise</button><button class="btn ok" data-g="1">Richtig</button></div>`
+        :`<div class="fb ${st.grade===1?'ok':'bad'}">${st.grade===1?'Als richtig gewertet.':st.grade===0.5?'Halber Punkt, landet in deinen Fehlern.':'Landet in deinen Fehlern.'}</div>`;
+    }
+  }
+  const answered=st&&(z.m==='mc'||st.grade!=null);
+  $('#view').innerHTML=`<div class="qhead"><span>Frage ${R.i+1} von ${R.qs.length} · ${esc(z.topic.t)}</span><span>${R.score.toString().replace('.',',')} Pkt.</span></div>
+  <div class="bar"><i style="width:${(R.i+(answered?1:0))/R.qs.length*100}%;background:var(--acc)"></i></div>
+  ${z.i?`<img class="qimg" src="${z.i}" alt="Abbildung zur Frage">`:''}
+  <div class="qq">${esc(z.q)}</div>${body}
+  ${answered?`<button class="btn pri" id="next" style="width:100%">${R.i+1<R.qs.length?'Weiter':'Auswertung'}</button>`:''}
+  <p style="text-align:center;margin-top:18px"><button class="btn ghost" id="quit">Quiz abbrechen</button></p>`;
+  document.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>{const k=+b.dataset.k;const ok=z.opts[k]===z.o[0];
+    R.state={pick:k,ok};if(ok)R.score++;else{R.miss.push({z,your:z.opts[k]});S.wrong[z.id]=1;save()}drawQ()}));
+  const sh=$('#show');if(sh)sh.addEventListener('click',()=>{R.state={txt:$('#ta').value,grade:null};drawQ()});
+  document.querySelectorAll('[data-g]').forEach(b=>b.addEventListener('click',()=>{const g=+b.dataset.g;R.state.grade=g;R.state.txt=$('#ta').value;R.score+=g;
+    if(g<1){R.miss.push({z,your:R.state.txt,half:g===0.5});S.wrong[z.id]=1}else delete S.wrong[z.id];save();drawQ()}));
+  const nx=$('#next');if(nx)nx.addEventListener('click',()=>{R.i++;R.state=null;drawQ();window.scrollTo(0,0)});
+  $('#quit').addEventListener('click',()=>{Q.run=null;viewQuiz()});
+}
+function drawEnd(){
+  const R=Q.run;const pct=Math.round(R.score/R.qs.length*100);
+  const right=z=>z.m==='mc'?esc(z.o[0]):z.m==='code'?`<pre><code>${esc(z.c)}</code></pre>`:`<ul style="margin:4px 0;padding-left:18px">${z.p.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`;
+  $('#view').innerHTML=`<p class="hint" style="margin-top:8px">Ergebnis</p><div class="score">${String(R.score).replace('.',',')} / ${R.qs.length}</div><p class="hint">${pct} % · ${R.miss.length?R.miss.length+' Fehler, gespeichert unter „Meine Fehler“':'Keine Fehler'}</p>
+  <div class="bar" style="margin:10px 0 22px"><i style="width:${pct}%;background:var(--ok)"></i></div>
+  ${R.miss.length?`<h2>Fehlerliste</h2>${R.miss.map(m=>`<div class="mist"><b>${esc(m.z.q)}</b>${m.half?'<span class="ex" style="margin:0 0 6px">teilweise</span><br>':''}${m.z.m==='mc'?`<span style="color:var(--bad)">Deine Antwort: ${esc(m.your)}</span><br>`:''}<span>Richtig: ${right(m.z)}</span><span class="src">${esc(m.z.s)}</span></div>`).join('')}`:''}
+  <div class="row" style="margin-top:16px"><button class="btn pri" id="newq">Neues Quiz</button>${R.miss.length?'<button class="btn" id="tocards">Fehler als Karten üben</button>':''}</div>`;
+  $('#newq').addEventListener('click',()=>{Q.run=null;viewQuiz()});
+  const tc=$('#tocards');if(tc)tc.addEventListener('click',()=>{Q.run=null;K.deck='wrong';K.queue=[];location.hash='karten'});
+}
+
+/* ---------- Bild vergrößern ---------- */
+document.addEventListener('click',e=>{const im=e.target.closest('.ans img,.qimg');if(!im)return;if(im.closest('.card')&&!K.flip)return;e.stopPropagation();const lb=$('#lb');lb.querySelector('img').src=im.src;lb.hidden=false},true);
+$('#lb').addEventListener('click',()=>{$('#lb').hidden=true});
+
+/* ---------- Navigation (Hash) ---------- */
+function route(){
+  const v=['nachschlagen','karten','quiz'].includes(location.hash.slice(1))?location.hash.slice(1):'nachschlagen';
+  document.querySelectorAll('nav.tabs a').forEach(a=>a.setAttribute('aria-current',a.dataset.v===v?'page':'false'));
+  if(!cur()){$('#view').innerHTML='<p class="empty">Für dieses Fach ist noch kein Material hinterlegt.</p>';return}
+  if(v==='nachschlagen')viewLookup();else if(v==='karten')viewCards();else viewQuiz();
+}
+window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
+if(!SUBJ[S.subj])S.subj='dd';
+renderHead();route();
+}
+</script>
+</body>
+</html>
