@@ -338,7 +338,7 @@ const inPart=t=>S.part==='all'||t.p===S.part||!(cur().parts||{})[S.part];
 const partOf=(sub,p)=>sub.parts&&sub.parts[p]?sub.parts[p]+' · ':'';
 
 /* ---------- Kopf: Semester & Fach ---------- */
-function subjPct(id){const s=SUBJ[id];prep(s);if(!s.entries.length)return 0;let g=0;s.entries.forEach(e=>{if(S.cards[e.id]==='g')g++});return Math.round(g/s.entries.length*100)}
+function subjPct(id){const s=SUBJ[id];prep(s);const en=s.entries.filter(e=>!e.topic.nc);if(!en.length)return 0;let g=0;en.forEach(e=>{if(S.cards[e.id]==='g')g++});return Math.round(g/en.length*100)}
 function renderHead(){
   $('#sem').innerHTML=SEMESTERS.map(s=>`<option value="${s.id}" ${s.off?'disabled':''} ${S.sem==s.id?'selected':''}>${esc(s.name)}</option>`).join('');
   $('#subjects').innerHTML=PLANNED.filter(p=>p.sem==S.sem).map(p=>{const has=!!SUBJ[p.id];
@@ -401,7 +401,7 @@ function renderResults(){
       +(gl.length?`<h2>Glossar</h2><table class="gl">${gl.map(g=>`<tr><td>${esc(g[0])}</td><td>${esc(g[1])}</td></tr>`).join('')}</table>`:'');
     return;
   }
-  const exam=list.filter(e=>e.x);
+  const exam=list.filter(e=>e.x&&!e.topic.nc);
   const tops=sub.topics.filter(inPart);
   const pe=PLANNED.find(x=>x.id===S.subj),ed=pe&&pe.exam?new Date(pe.exam+"T00:00:00"):null;
   box.innerHTML=`
@@ -420,11 +420,11 @@ function decks(sub){
   const ks=Object.keys(sub.parts||{}),short=sub.partShort||{};
   const d=[['all','Ganzes Fach – gemischt'],['exam','Nur Klausur-Hinweise'],['wrong','Meine Fehler aus dem Quiz']];
   if(ks.length>1)ks.forEach(k=>d.push([k,sub.parts[k]+' – gemischt']));
-  sub.topics.forEach(t=>d.push([t.id,(ks.length>1?(short[t.p]||sub.parts[t.p])+' · ':'')+t.t]));
+  sub.topics.filter(t=>!t.nc).forEach(t=>d.push([t.id,(ks.length>1?(short[t.p]||sub.parts[t.p])+' · ':'')+t.t]));
   return d;
 }
 function pick(sub,deck,kind){
-  const pool=kind==='quiz'?sub.quiz:sub.entries;
+  const pool=(kind==='quiz'?sub.quiz:sub.entries).filter(x=>!x.topic.nc); /* nc = nur Nachschlagen */
   if(deck==='all')return pool;
   if(sub.parts&&sub.parts[deck])return pool.filter(x=>x.topic.p===deck);
   if(deck==='exam')return pool.filter(x=>kind==='quiz'?x.topic.x:x.x);
