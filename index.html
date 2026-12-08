@@ -205,13 +205,17 @@ a{color:var(--acc-ink)}
 <div class="xfer" id="xfer" hidden role="dialog" aria-modal="true" aria-label="Lernstand übertragen"></div>
 <div class="lb" id="lb" hidden><img alt=""></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="data-dd.js"></script>
+<script src="config.js"></script>
+<script>(window.LEARNY&&window.LEARNY.subjects||[]).forEach(function(s){if(s.file)document.write('<script src="'+s.file+'"><\/script>')})</script>
 <script>
 {
 /* ---------- Grunddaten ---------- */
-const SEMESTERS=[{id:1,name:'1. Semester'},{id:2,name:'2. Semester',off:1}];
-const PLANNED=[{id:'dd',name:'Digital Design',exam:'2027-01-20'},{id:'ma',name:'Mathe',exam:'2027-02-04'},{id:'swe',name:'Softwareentwicklung',exam:'2027-01-20'},{id:'de',name:'Data Engineering',exam:'2027-02-05'}];
-/* Termine aus Notion „Klausuren & Projekte“ */
+/* Alles Studien-Spezifische steht in config.js */
+const CFG=window.LEARNY||{};
+const SEMESTERS=CFG.semesters&&CFG.semesters.length?CFG.semesters:[{id:1,name:'1. Semester'}];
+const PLANNED=(CFG.subjects||[]).map(p=>Object.assign({sem:SEMESTERS[0].id},p));
+const semOf=id=>SEMESTERS.find(s=>s.id==id)||SEMESTERS[0];
+const firstSem=(SEMESTERS.find(s=>!s.off)||SEMESTERS[0]).id;
 const daysTo=d=>{const t=new Date();t.setHours(0,0,0,0);return Math.round((new Date(d+'T00:00:00')-t)/864e5)};
 const fmtDate=d=>new Date(d+'T00:00:00').toLocaleDateString('de-AT',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
 const inDays=n=>n>1?`noch ${n} Tage`:n===1?'morgen':n===0?'heute':'vorbei';
@@ -223,23 +227,29 @@ const norm=s=>String(s).toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').re
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 
 /* ---------- Speicher (localStorage mit try/catch) ---------- */
-const KEY='klausur-lernbox.v1';
-let S={sem:1,subj:'dd',part:'all',cards:{},wrong:{},opt:{cards:1,quiz:1}};
+const KEY=CFG.storageKey||'learny.v1';
+let S={sem:firstSem,subj:'',part:'all',cards:{},wrong:{},opt:{cards:1,quiz:1}};
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+/* Darstellung: auto / hell / dunkel – gilt pro Gerät */
+const THEME_KEY=KEY+'.theme';
+let theme='auto';try{theme=localStorage.getItem(THEME_KEY)||'auto'}catch(e){}
+function applyTheme(){if(theme==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',theme)}
+applyTheme();
+const themeHTML=()=>`<h3>Darstellung</h3><div class="chips" role="group" aria-label="Darstellung">${[['auto','Automatisch'],['light','Hell'],['dark','Dunkel']].map(([k,l])=>`<button class="chip" type="button" data-th="${k}" aria-pressed="${theme===k}">${l}</button>`).join('')}</div>`;
 const save=()=>{S.t=Date.now();saveLocal();cloudPush();renderHead()};
 
 /* ---------- Login & Sync (Supabase) ----------
    Benutzername + Passwort, keine E-Mail. Passwort vergessen = neues Konto. */
 const SB_URL='https://gqcisibgnwrhhewibfit.supabase.co';      // ← Project URL, z. B. https://xxxx.supabase.co
 const SB_KEY='sb_publishable_oxJUvJcDYNxfngizpvSRDA_1Mp0CZCe';      // ← publishable / anon key (darf öffentlich sein)
-const NAME_DOMAIN='lernbox.local';
+const NAME_DOMAIN=CFG.nameDomain||'learny.local';
 const SYNC=['sem','subj','part','cards','wrong','opt','t'];
 let sb=null,me=null,pushT=null;
 try{if(SB_URL&&SB_KEY&&window.supabase)sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
 const userOf=u=>u&&u.email?u.email.split('@')[0]:'';
 const ICON_USER='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 19.5c1.3-3.2 4-4.8 7.2-4.8s5.9 1.6 7.2 4.8"/></svg>';
-function setAcct(txt,cls){const b=$('#acct');if(!b)return;const n=me?userOf(me):'';b.className='acct'+(me?' in':'')+(cls==='err'?' err':'');b.innerHTML=me?esc(n.charAt(0).toUpperCase()):ICON_USER;const l=me?'Angemeldet als '+n+(cls==='err'?' – Speichern fehlgeschlagen':''):'Anmelden';b.setAttribute('aria-label',l);b.title=l}
+function setAcct(txt,cls){const b=$('#acct');if(!b)return;const n=me?userOf(me):'';b.className='acct'+(me?' in':'')+(cls==='err'?' err':'');b.innerHTML=me?esc(n.charAt(0).toUpperCase()):ICON_USER;const l=me?'Angemeldet als '+n+(cls==='err'?' – Speichern fehlgeschlagen':'')+' · Einstellungen':(sb?'Anmelden · Darstellung':'Darstellung');b.setAttribute('aria-label',l);b.title=l}
 const showMe=err=>setAcct('● '+userOf(me),err?'err':'on');
 function syncData(){const d={};SYNC.forEach(k=>d[k]=S[k]);return d}
 function takeSync(r){SYNC.forEach(k=>{if(r[k]!==undefined)S[k]=JSON.parse(JSON.stringify(r[k]))})}
@@ -274,7 +284,7 @@ function openAcct(){
     <button class="btn" id="aout">Abmelden</button><button class="btn ghost" id="xclose">Schließen</button></div>`;
     d.querySelector('.un').textContent=userOf(me);
     $('#aout').onclick=async()=>{try{await sb.auth.signOut()}catch(e){}me=null;
-      S={sem:1,subj:S.subj,part:'all',cards:{},wrong:{}};saveLocal();setAcct('Anmelden');d.hidden=true;renderHead();route()};
+      S={sem:S.sem,subj:S.subj,part:'all',cards:{},wrong:{},opt:{cards:1,quiz:1}};saveLocal();setAcct('Anmelden');d.hidden=true;renderHead();route()};
   }else{
     d.innerHTML=`<div class="xin"><h2>Anmelden</h2><p class="hint">Mit Login ist dein Lernstand auf Handy und Laptop gleich.</p>
     <label class="fl">Benutzername<input id="au" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
@@ -286,6 +296,9 @@ function openAcct(){
     $('#ain').onclick=()=>auth('in');$('#anew').onclick=()=>auth('new');
     $('#ap').addEventListener('keydown',e=>{if(e.key==='Enter')auth('in')});
   }
+  if(!sb)d.innerHTML='<div class="xin"><h2>Einstellungen</h2><button class="btn ghost" id="xclose">Schließen</button></div>';
+  $('#xclose').insertAdjacentHTML('beforebegin',themeHTML()+'<div style="height:10px"></div>');
+  d.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{theme=b.dataset.th;try{localStorage.setItem(THEME_KEY,theme)}catch(e){}applyTheme();d.querySelectorAll('[data-th]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   d.hidden=false;
   $('#xclose').onclick=()=>{d.hidden=true};
   d.onclick=e=>{if(e.target===d)d.hidden=true};
@@ -303,8 +316,8 @@ async function auth(mode){
   if(!res.data.session){msg.textContent='Konto erstellt, aber keine Anmeldung möglich (E-Mail-Bestätigung ist in Supabase noch eingeschaltet).';return}
   me=res.data.user;$('#xfer').hidden=true;showMe();await afterLogin();
 }
+setAcct('Anmelden');$('#acct').hidden=false;
 if(sb){
-  setAcct('Anmelden');$('#acct').hidden=false;
   sb.auth.getSession().then(({data})=>{me=data&&data.session&&data.session.user;if(me){showMe();afterLogin()}}).catch(()=>{});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me)pull(false)});
 }
@@ -321,24 +334,27 @@ function prep(sub){
   sub._ready=1;
 }
 const cur=()=>SUBJ[S.subj];
-const inPart=t=>S.part==='all'||t.p===S.part;
+const inPart=t=>S.part==='all'||t.p===S.part||!(cur().parts||{})[S.part];
+const partOf=(sub,p)=>sub.parts&&sub.parts[p]?sub.parts[p]+' · ':'';
 
 /* ---------- Kopf: Semester & Fach ---------- */
 function subjPct(id){const s=SUBJ[id];prep(s);if(!s.entries.length)return 0;let g=0;s.entries.forEach(e=>{if(S.cards[e.id]==='g')g++});return Math.round(g/s.entries.length*100)}
 function renderHead(){
   $('#sem').innerHTML=SEMESTERS.map(s=>`<option value="${s.id}" ${s.off?'disabled':''} ${S.sem==s.id?'selected':''}>${esc(s.name)}</option>`).join('');
-  $('#subjects').innerHTML=PLANNED.map(p=>{const has=!!SUBJ[p.id];
+  $('#subjects').innerHTML=PLANNED.filter(p=>p.sem==S.sem).map(p=>{const has=!!SUBJ[p.id];
     const pc=has?subjPct(p.id):0;
     return `<button class="chip" data-s="${p.id}" aria-pressed="${S.subj===p.id}" ${has?`title="${pc} % der Karten gekonnt" aria-label="${esc(p.name)}, ${pc} % gekonnt"`:'disabled title="Material folgt"'}>${esc(p.name)}${has&&SUBJ[p.id].lang?`<span class="lang">${SUBJ[p.id].lang.toUpperCase()}</span>`:''}${has?'':' · folgt'}${has?`<span class="pp" aria-hidden="true"><i style="--p:${pc}%"></i></span>`:''}</button>`}).join('');
 }
 $('#subjects').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b||b.disabled)return;S.subj=b.dataset.s;save();renderHead();route()});
 $('#acct').addEventListener('click',openAcct);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#xfer').hidden=true});
-$('#sem').addEventListener('change',e=>{S.sem=+e.target.value;save()});
+function fixSubj(){const a=PLANNED.filter(p=>p.sem==S.sem&&SUBJ[p.id]);if(!a.some(p=>p.id===S.subj))S.subj=a.length?a[0].id:''}
+$('#sem').addEventListener('change',e=>{S.sem=+e.target.value;S.part='all';fixSubj();save();route()});
 
 function partChips(){
   const sub=cur();
-  return `<div class="chips" role="group" aria-label="Teil">${[['all','Alles'],['R',sub.parts.R],['C',sub.parts.C]].map(([k,l])=>`<button class="chip" data-part="${k}" aria-pressed="${S.part===k}">${esc(l)}</button>`).join('')}</div>`;
+  const ks=Object.keys(sub.parts||{});if(ks.length<2)return '';
+  return `<div class="chips" role="group" aria-label="Teil">${[['all','Alles']].concat(ks.map(k=>[k,sub.parts[k]])).map(([k,l])=>`<button class="chip" data-part="${k}" aria-pressed="${S.part===k}">${esc(l)}</button>`).join('')}</div>`;
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-part]');if(!b)return;S.part=b.dataset.part;save();route()});
 
@@ -353,7 +369,7 @@ function entryHTML(e,open){
 let query='';
 function viewLookup(){
   const sub=cur();prep(sub);
-  $('#view').innerHTML=`<div class="search"><input id="qs" type="search" placeholder="Stichwort suchen, z. B. Weißraum, sitemap, 404" value="${esc(query)}" autocomplete="off" enterkeyhint="search" aria-label="Suche"><button id="qx" aria-label="Suche leeren">×</button></div>
+  $('#view').innerHTML=`<div class="search"><input id="qs" type="search" placeholder="Stichwort suchen${CFG.searchHint?', '+esc(CFG.searchHint):''}" value="${esc(query)}" autocomplete="off" enterkeyhint="search" aria-label="Suche"><button id="qx" aria-label="Suche leeren">×</button></div>
   ${partChips()}<div id="res"></div>`;
   const inp=$('#qs');
   inp.addEventListener('input',()=>{query=inp.value;renderResults()});
@@ -390,25 +406,27 @@ function renderResults(){
   const pe=PLANNED.find(x=>x.id===S.subj),ed=pe&&pe.exam?new Date(pe.exam+"T00:00:00"):null;
   box.innerHTML=`
   ${ed?(()=>{const n=daysTo(pe.exam);const big=n>0?String(n):n===0?"Heute":"–";const lbl=n>1?"Tage bis zur Klausur":n===1?"Tag bis zur Klausur":n===0?"ist die Klausur":"Klausur vorbei";return `<div class="hero glass"><div><div class="big">${big}</div><div class="lbl">${lbl}</div></div><div class="side">${esc(ed.toLocaleDateString("de-AT",{weekday:"short",day:"2-digit",month:"2-digit"}))}<small>${esc(pe.name)}</small></div></div>`})():""}
-  <details class="topic"><summary><b>Klausurtermine</b><span>1. Semester</span></summary><div class="info"><table class="dates">${PLANNED.slice().sort((a,b)=>a.exam.localeCompare(b.exam)).map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(fmtDate(p.exam))}</td><td>${esc(inDays(daysTo(p.exam)))}</td></tr>`).join('')}</table></div></details>
-  <details class="topic"><summary><b>Klausur-Infos</b><span>Aufbau & Gewichtung</span></summary><div class="info"><ul>${sub.info.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div></details>
+  ${(()=>{const ex=PLANNED.filter(p=>p.sem==S.sem&&p.exam);return ex.length?`<details class="topic"><summary><b>Klausurtermine</b><span>${esc(semOf(S.sem).name)}</span></summary><div class="info"><table class="dates">${ex.sort((a,b)=>a.exam.localeCompare(b.exam)).map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(fmtDate(p.exam))}</td><td>${esc(inDays(daysTo(p.exam)))}</td></tr>`).join('')}</table></div></details>`:''})()}
+  ${sub.info&&sub.info.length?`<details class="topic"><summary><b>Klausur-Infos</b><span>Aufbau & Gewichtung</span></summary><div class="info"><ul>${sub.info.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div></details>`:''}
   <h2>Typische Klausurfragen</h2><p class="hint">Markiert in Folien oder Mitschrift („important for exam“, „Questions for Klausur“).</p>
   <div class="glass">${exam.map(e=>entryHTML(e)).join('')}</div>
   <h2>Wissen nach Thema</h2>
-  ${tops.map(t=>`<details class="topic"><summary><b>${esc(t.t)}<span class="who">${esc(sub.parts[t.p])} · ${esc(t.s)}</span></b><span>${t.e.length}</span></summary>${list.filter(e=>e.topic===t).map(e=>entryHTML(e)).join('')}</details>`).join('')}
+  ${tops.map(t=>`<details class="topic"><summary><b>${esc(t.t)}<span class="who">${esc(partOf(sub,t.p))}${esc(t.s||'')}</span></b><span>${t.e.length}</span></summary>${list.filter(e=>e.topic===t).map(e=>entryHTML(e)).join('')}</details>`).join('')}
   ${sub.lang==='en'&&sub.glossary?`<h2>Glossar Englisch – Deutsch</h2><details class="topic"><summary><b>${sub.glossary.length} Begriffe</b><span>aufklappen</span></summary><table class="gl">${sub.glossary.map(g=>`<tr><td>${esc(g[0])}</td><td>${esc(g[1])}</td></tr>`).join('')}</table></details>`:''}`;
 }
 
 /* ---------- Kartenstapel (für Karten & Quiz) ---------- */
 function decks(sub){
-  const d=[['all','Ganzes Semester – gemischt'],['exam','Nur Klausur-Hinweise'],['wrong','Meine Fehler aus dem Quiz'],['R',sub.parts.R+' – gemischt'],['C',sub.parts.C+' – gemischt']];
-  sub.topics.forEach(t=>d.push([t.id,(t.p==='R'?'Ricardo · ':'Carmen · ')+t.t]));
+  const ks=Object.keys(sub.parts||{}),short=sub.partShort||{};
+  const d=[['all','Ganzes Fach – gemischt'],['exam','Nur Klausur-Hinweise'],['wrong','Meine Fehler aus dem Quiz']];
+  if(ks.length>1)ks.forEach(k=>d.push([k,sub.parts[k]+' – gemischt']));
+  sub.topics.forEach(t=>d.push([t.id,(ks.length>1?(short[t.p]||sub.parts[t.p])+' · ':'')+t.t]));
   return d;
 }
 function pick(sub,deck,kind){
   const pool=kind==='quiz'?sub.quiz:sub.entries;
   if(deck==='all')return pool;
-  if(deck==='R'||deck==='C')return pool.filter(x=>x.topic.p===deck);
+  if(sub.parts&&sub.parts[deck])return pool.filter(x=>x.topic.p===deck);
   if(deck==='exam')return pool.filter(x=>kind==='quiz'?x.topic.x:x.x);
   if(deck==='wrong')return kind==='quiz'?sub.quiz.filter(x=>S.wrong[x.id]):[];
   return pool.filter(x=>x.topic.id===deck);
@@ -466,7 +484,7 @@ function drawCard(){
   const c=K.queue[K.pos];
   box.innerHTML=`<div class="count"><span>Karte ${K.pos+1} von ${K.queue.length}</span><span>${S.cards[c.id]==='n'?'zuletzt: Nochmal':''}</span></div>
   <div class="card ${K.flip?'flip':''}" id="card" role="button" tabindex="0" aria-label="Karte umdrehen"><div class="in">
-   <div class="face"><span class="tp">${esc(sub.parts[c.topic.p])} · ${esc(c.topic.t)}${c.n?' · <b class="nt">Mitschrift</b>':''}</span>${c.img&&c.term==='Quizfehler'?`<img class="qimg" src="${c.img}" alt="">`:''}<div class="fq">${esc(c.q)}</div><span class="tap">Antippen zum Umdrehen</span></div>
+   <div class="face"><span class="tp">${esc(partOf(sub,c.topic.p))}${esc(c.topic.t)}${c.n?' · <b class="nt">Mitschrift</b>':''}</span>${c.img&&c.term==='Quizfehler'?`<img class="qimg" src="${c.img}" alt="">`:''}<div class="fq">${esc(c.q)}</div><span class="tap">Antippen zum Umdrehen</span></div>
    <div class="face back"><span class="tp">${esc(c.term)}</span><div class="ans">${c.a}${exNote(c.x)}<span class="src">${esc(c.src)}</span></div></div>
   </div></div>
   <div class="row"><button class="btn again" id="no" ${K.flip?'':'disabled'}>Nochmal</button><button class="btn known" id="yes" ${K.flip?'':'disabled'}>Gekonnt</button></div>`;
@@ -562,7 +580,8 @@ function route(){
   if(v==='nachschlagen')viewLookup();else if(v==='karten')viewCards();else viewQuiz();
 }
 window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
-if(!SUBJ[S.subj])S.subj='dd';
+if(!SEMESTERS.some(s=>s.id==S.sem))S.sem=firstSem;
+fixSubj();
 renderHead();route();
 }
 </script>
