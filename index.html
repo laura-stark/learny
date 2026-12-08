@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Klausur Lernbox</title>
+<title>Learny</title>
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#733311">
-<meta name="apple-mobile-web-app-title" content="Lernbox">
+<meta name="apple-mobile-web-app-title" content="Learny">
 <meta name="claude:search" content="Mobile Lern- und Nachschlage-App für Studium: Stichwortsuche mit Synonymen und Glossar, aufklappbare Einträge mit Folienverweis, Karteikarten mit Gekonnt/Nochmal und Fortschritt, Quiz mit sofortigem Feedback und Fehlerliste. Ruhiges, helles oder dunkles Design mit fixer Navigation unten, ähnlich einer Lernkartei-App.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Questrial&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -188,7 +188,7 @@ a{color:var(--acc-ink)}
 <div class="wrap">
 <header>
   <div class="top">
-    <h1><img class="logo" src="logo.svg" alt="" width="25" height="28">Klausur Lernbox</h1>
+    <h1><img class="logo" src="logo.svg" alt="" width="25" height="28">Learny</h1>
     <select id="sem" aria-label="Semester"></select>
     <button class="acct" id="acct" type="button" hidden aria-label="Anmelden" title="Anmelden"></button>
   </div>
@@ -325,7 +325,7 @@ const inPart=t=>S.part==='all'||t.p===S.part;
 /* ---------- Kopf: Semester & Fach ---------- */
 function subjPct(id){const s=SUBJ[id];prep(s);if(!s.entries.length)return 0;let g=0;s.entries.forEach(e=>{if(S.cards[e.id]==='g')g++});return Math.round(g/s.entries.length*100)}
 function renderHead(){
-  $('#sem').innerHTML=SEMESTERS.map(s=>`<option value="${s.id}" ${s.off?'disabled':''} ${S.sem==s.id?'selected':''}>${esc(s.name.replace('Semester','Sem.'))}</option>`).join('');
+  $('#sem').innerHTML=SEMESTERS.map(s=>`<option value="${s.id}" ${s.off?'disabled':''} ${S.sem==s.id?'selected':''}>${esc(s.name)}</option>`).join('');
   $('#subjects').innerHTML=PLANNED.map(p=>{const has=!!SUBJ[p.id];
     const pc=has?subjPct(p.id):0;
     return `<button class="chip" data-s="${p.id}" aria-pressed="${S.subj===p.id}" ${has?`title="${pc} % der Karten gekonnt" aria-label="${esc(p.name)}, ${pc} % gekonnt"`:'disabled title="Material folgt"'}>${esc(p.name)}${has&&SUBJ[p.id].lang?`<span class="lang">${SUBJ[p.id].lang.toUpperCase()}</span>`:''}${has?'':' · folgt'}${has?`<span class="pp" aria-hidden="true"><i style="--p:${pc}%"></i></span>`:''}</button>`}).join('');
