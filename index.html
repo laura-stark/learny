@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#733311">
 <meta name="apple-mobile-web-app-title" content="Learny">
-<meta name="claude:search" content="Mobile Lern- und Nachschlage-App für Studium: Stichwortsuche mit Synonymen und Glossar, aufklappbare Einträge mit Folienverweis, Karteikarten mit Gekonnt/Nochmal und Fortschritt, Quiz mit sofortigem Feedback und Fehlerliste. Ruhiges, helles oder dunkles Design mit fixer Navigation unten, ähnlich einer Lernkartei-App.">
+<meta name="claude:search" content="Mobile Lern- und Nachschlage-App für Studium: Stichwortsuche mit Synonymen und Glossar, aufklappbare Einträge mit Folienverweis, Karteikarten mit Nochmal/Halbwegs/Gekonnt in Zehner-Runden und Fortschritt, Quiz mit sofortigem Feedback und Fehlerliste. Ruhiges, helles oder dunkles Design mit fixer Navigation unten, ähnlich einer Lernkartei-App.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Questrial&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -30,7 +30,7 @@
 --acc:light-dark(#d15c1f,#f08a4b);--acc-ink:light-dark(#b14a14,#f4a06c);--acc-soft:light-dark(#fbeee6,#3a2214);
 --ok:light-dark(#5e6b23,#b9c77a);--ok-soft:light-dark(#eff1e2,#28301a);
 --bad:light-dark(#a3301b,#f29a80);--bad-soft:light-dark(#f8e7e1,#3a1c15);
---known:light-dark(#733311,#e8d6c9);--again:var(--acc);--exam:var(--acc-ink);--exam-soft:var(--acc-soft);
+--known:light-dark(#733311,#e8d6c9);--again:var(--acc);--half:light-dark(#c79a6b,#9a7a5e);--exam:var(--acc-ink);--exam-soft:var(--acc-soft);
 --display:Questrial,Inter,system-ui,sans-serif;
 --r:22px;--R:28px;--nav:64px;
 --shadow:0 10px 30px -18px light-dark(rgb(115 51 17 / 35%),rgb(0 0 0 / 60%))}
@@ -122,7 +122,7 @@ table.gl td:first-child{font-family:var(--display);width:46%}
 .empty{text-align:center;color:var(--mute);padding:40px 12px}
 .bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;display:flex}
 .bar i{display:block;height:100%}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:9px}
+.legend{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:9px}
 .legend b{color:var(--ink);font-weight:600}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -131,6 +131,8 @@ table.gl td:first-child{font-family:var(--display);width:46%}
 .btn.pri::after{content:"";position:absolute;right:6px;top:50%;width:40px;height:40px;margin-top:-20px;border-radius:50%;background:rgb(255 255 255 / 14%) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 7l5 5-5 5'/%3E%3C/svg%3E") center/18px no-repeat}
 .btn.known{background:var(--deep);border-color:var(--deep);color:var(--on-deep)}
 .btn.again{background:var(--acc-soft);border-color:var(--acc);color:var(--acc-ink)}
+.btn.half{background:var(--glass);border-color:var(--half);color:var(--ink)}
+.rate{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.rate .btn{padding:8px 6px;font-size:15px;line-height:1.2}
 .btn.ok{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
 .btn.bad{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
 .btn.ghost{background:none;border-color:transparent;flex:none;color:var(--mute);-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -228,7 +230,7 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(M
 
 /* ---------- Speicher (localStorage mit try/catch) ---------- */
 const KEY=CFG.storageKey||'learny.v1';
-let S={sem:firstSem,subj:'',part:'all',cards:{},wrong:{},opt:{cards:1,quiz:1}};
+let S={sem:firstSem,subj:'',part:'all',cards:{},wrong:{},opt:{cards:1,quiz:1},run:{}};
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 /* Darstellung: auto / hell / dunkel – gilt pro Gerät */
@@ -244,7 +246,7 @@ const save=()=>{S.t=Date.now();saveLocal();cloudPush();renderHead()};
 const SB_URL='https://gqcisibgnwrhhewibfit.supabase.co';      // ← Project URL, z. B. https://xxxx.supabase.co
 const SB_KEY='sb_publishable_oxJUvJcDYNxfngizpvSRDA_1Mp0CZCe';      // ← publishable / anon key (darf öffentlich sein)
 const NAME_DOMAIN=CFG.nameDomain||'learny.local';
-const SYNC=['sem','subj','part','cards','wrong','opt','t'];
+const SYNC=['sem','subj','part','cards','wrong','opt','run','t'];
 let sb=null,me=null,pushT=null;
 try{if(SB_URL&&SB_KEY&&window.supabase)sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
 const userOf=u=>u&&u.email?u.email.split('@')[0]:'';
@@ -252,7 +254,7 @@ const ICON_USER='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy=
 function setAcct(txt,cls){const b=$('#acct');if(!b)return;const n=me?userOf(me):'';b.className='acct'+(me?' in':'')+(cls==='err'?' err':'');b.innerHTML=me?esc(n.charAt(0).toUpperCase()):ICON_USER;const l=me?'Angemeldet als '+n+(cls==='err'?' – Speichern fehlgeschlagen':'')+' · Einstellungen':(sb?'Anmelden · Darstellung':'Darstellung');b.setAttribute('aria-label',l);b.title=l}
 const showMe=err=>setAcct('● '+userOf(me),err?'err':'on');
 function syncData(){const d={};SYNC.forEach(k=>d[k]=S[k]);return d}
-function takeSync(r){SYNC.forEach(k=>{if(r[k]!==undefined)S[k]=JSON.parse(JSON.stringify(r[k]))})}
+function takeSync(r){SYNC.forEach(k=>{if(r[k]!==undefined)S[k]=JSON.parse(JSON.stringify(r[k]))});K.started=null}
 function cloudPush(){
   if(!sb||!me)return;clearTimeout(pushT);
   pushT=setTimeout(async()=>{
@@ -271,7 +273,7 @@ async function pull(firstMerge){
     const cards=newer?Object.assign({},S.cards,r.cards||{}):Object.assign({},r.cards||{},S.cards);
     const wrong=Object.assign({},r.wrong||{},S.wrong);
     if(newer)takeSync(r);
-    S.cards=cards;S.wrong=wrong;save();
+    S.cards=cards;S.wrong=wrong;K.started=null;save();
   }else if((r.t||0)>(S.t||0)){takeSync(r);saveLocal()}
   else{if((r.t||0)<(S.t||0))cloudPush();showMe();return}
   renderHead();if(firstMerge||location.hash!=='#quiz')route();showMe();
@@ -284,7 +286,7 @@ function openAcct(){
     <button class="btn" id="aout">Abmelden</button><button class="btn ghost" id="xclose">Schließen</button></div>`;
     d.querySelector('.un').textContent=userOf(me);
     $('#aout').onclick=async()=>{try{await sb.auth.signOut()}catch(e){}me=null;
-      S={sem:S.sem,subj:S.subj,part:'all',cards:{},wrong:{},opt:{cards:1,quiz:1}};saveLocal();setAcct('Anmelden');d.hidden=true;renderHead();route()};
+      S={sem:S.sem,subj:S.subj,part:'all',cards:{},wrong:{},opt:{cards:1,quiz:1},run:{}};K.started=null;saveLocal();setAcct('Anmelden');d.hidden=true;renderHead();route()};
   }else{
     d.innerHTML=`<div class="xin"><h2>Anmelden</h2><p class="hint">Mit Login ist dein Lernstand auf Handy und Laptop gleich.</p>
     <label class="fl">Benutzername<input id="au" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
@@ -444,57 +446,85 @@ function quizAsCard(z){
 }
 
 /* ---------- 2 Karteikarten ---------- */
-let K={deck:'all',onlyOpen:true,queue:[],pos:0};
+/* Lernrunde: immer ROUND Karten reihum (K.act, vorne = aktuelle Karte).
+   Gekonnt  → raus, eine neue Karte rückt nach.
+   Halbwegs → Pause (K.wait), eine neue rückt nach; kommt wieder, sobald ROUND Karten nachgerückt sind.
+   Nochmal  → bleibt in der Runde, wandert ans Ende. */
+const ROUND=10;
+let K={deck:'all',onlyOpen:true,act:[],rest:[],wait:[],added:0};
 function cardPool(){
   const sub=cur();prep(sub);
   let p=K.deck==='wrong'?pick(sub,'wrong','quiz').map(quizAsCard):pick(sub,K.deck,'cards');
   if(!useNotes('cards'))p=p.filter(c=>!c.n);
   return p;
 }
-function stats(p){let g=0,n=0;p.forEach(c=>{const s=S.cards[c.id];if(s==='g')g++;else if(s==='n')n++});return{g,n,u:p.length-g-n,t:p.length}}
+function stats(p){let g=0,n=0,m=0;p.forEach(c=>{const s=S.cards[c.id];if(s==='g')g++;else if(s==='n')n++;else if(s==='h')m++});return{g,n,h:m,u:p.length-g-n-m,t:p.length}}
+const cardKey=()=>[S.subj,K.deck,K.onlyOpen,useNotes('cards'),cardPool().length].join('|');
+const runKey=()=>S.subj+'|'+K.deck;
 function viewCards(){
   const sub=cur();prep(sub);
   const p=cardPool(),st=stats(p);
   $('#view').innerHTML=`<label class="field"><span>Stapel</span><select id="deck">${decks(sub).map(([k,l])=>`<option value="${k}" ${K.deck===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
-  <div class="bar" aria-hidden="true"><i style="width:${st.t?st.g/st.t*100:0}%;background:var(--known)"></i><i style="width:${st.t?st.n/st.t*100:0}%;background:var(--again)"></i></div>
-  <div class="legend"><span><span class="dot" style="background:var(--known)"></span>Gekonnt <b>${st.g}</b></span><span><span class="dot" style="background:var(--again)"></span>Nochmal <b>${st.n}</b></span><span><span class="dot" style="background:var(--line)"></span>Neu <b>${st.u}</b></span><span>von <b>${st.t}</b></span></div>
+  <div class="bar" aria-hidden="true"><i style="width:${st.t?st.g/st.t*100:0}%;background:var(--known)"></i><i style="width:${st.t?st.h/st.t*100:0}%;background:var(--half)"></i><i style="width:${st.t?st.n/st.t*100:0}%;background:var(--again)"></i></div>
+  <div class="legend"><span><span class="dot" style="background:var(--known)"></span>Gekonnt <b>${st.g}</b></span><span><span class="dot" style="background:var(--half)"></span>Halbwegs <b>${st.h}</b></span><span><span class="dot" style="background:var(--again)"></span>Nochmal <b>${st.n}</b></span><span><span class="dot" style="background:var(--line)"></span>Neu <b>${st.u}</b></span><span>von <b>${st.t}</b></span></div>
   <label class="row" style="margin:14px 0 4px;font-size:15px;gap:8px"><input type="checkbox" id="only" ${K.onlyOpen?'checked':''} style="width:20px;height:20px;accent-color:var(--acc)"> Gekonnte Karten auslassen</label>
   ${noteBox('notesC',useNotes('cards'),'Mitschrift-Karten einbeziehen',(K.deck==='wrong'?pick(sub,'wrong','quiz'):pick(sub,K.deck,'cards')).filter(c=>c.n).length)}
   <div id="cardbox"></div>`;
   $('#deck').addEventListener('change',e=>{K.deck=e.target.value;startCards()});
   $('#only').addEventListener('change',e=>{K.onlyOpen=e.target.checked;startCards()});
   $('#notesC').addEventListener('change',e=>{setNotes('cards',e.target.checked);startCards()});
-  if(!K.queue.length||K.started!==K.deck+K.onlyOpen+useNotes('cards'))startCards(true);else drawCard();
+  if(K.started!==cardKey())startCards(true);else drawCard();
 }
-function startCards(noRerender){
+/* Runde aufbauen: gespeicherte Runde dieses Stapels fortsetzen, Rest mischen */
+function startCards(noRerender,fresh){
   let p=cardPool();if(K.onlyOpen)p=p.filter(c=>S.cards[c.id]!=='g');
-  /* Nochmal-Karten zuerst, dann neu */
-  p=shuffle(p).sort((a,b)=>(S.cards[b.id]==='n')-(S.cards[a.id]==='n'));
-  K.queue=p;K.pos=0;K.flip=false;K.started=K.deck+K.onlyOpen+useNotes('cards');
+  const by=new Map(p.map(c=>[c.id,c])),r=(!fresh&&S.run&&S.run[runKey()])||{a:[],w:[],n:0};
+  const take=id=>{const c=by.get(id);by.delete(id);return c};
+  K.act=r.a.map(take).filter(Boolean);
+  K.wait=r.w.map(([id,due])=>({c:take(id),due})).filter(x=>x.c);
+  K.added=r.n;
+  /* zuerst Nochmal, dann Halbwegs, dann neue, zuletzt gekonnte Karten */
+  const rank=c=>({n:0,h:1,g:3})[S.cards[c.id]]??2;
+  K.rest=shuffle([...by.values()]).sort((a,b)=>rank(a)-rank(b));
+  refill(true);K.flip=false;K.started=cardKey();
   if(noRerender)drawCard();else viewCards();
+}
+function refill(start){
+  while(K.act.length<ROUND){
+    const i=K.wait.findIndex(x=>x.due<=K.added);
+    if(i>=0)K.act.push(K.wait.splice(i,1)[0].c);
+    else if(K.rest.length)K.act.push(K.rest.shift());
+    else if(K.wait.length)K.act.push(K.wait.shift().c); /* nichts Neues mehr da: Pause endet früher */
+    else break;
+    if(!start)K.added++;
+  }
+}
+function rate(v){
+  const c=K.act.shift();S.cards[c.id]=v;
+  if(v==='n')K.act.push(c);else{if(v==='h')K.wait.push({c,due:K.added+ROUND});refill()}
+  S.run=S.run||{};S.run[runKey()]={a:K.act.map(x=>x.id),w:K.wait.map(x=>[x.c.id,x.due]),n:K.added};
+  K.flip=false;save();viewCards();
 }
 function drawCard(){
   const box=$('#cardbox');const sub=cur();
-  if(K.deck==='wrong'&&!K.queue.length&&!cardPool().length){box.innerHTML='<p class="empty">Noch keine Fehler gesammelt. Falsch beantwortete Quizfragen landen automatisch hier.</p>';return}
-  if(K.pos>=K.queue.length){const st=stats(cardPool());
+  if(K.deck==='wrong'&&!K.act.length&&!cardPool().length){box.innerHTML='<p class="empty">Noch keine Fehler gesammelt. Falsch beantwortete Quizfragen landen automatisch hier.</p>';return}
+  if(!K.act.length){const st=stats(cardPool());
     box.innerHTML=`<div class="empty"><p style="font-size:20px;color:var(--ink);font-weight:600;margin:0 0 6px">Stapel durch</p><p>${st.g} von ${st.t} gekonnt.</p></div><div class="row"><button class="btn pri" id="again">Nochmal durchgehen</button><button class="btn" id="reset">Fortschritt dieses Stapels löschen</button></div>`;
-    $('#again').onclick=()=>startCards();
-    $('#reset').onclick=()=>{cardPool().forEach(c=>delete S.cards[c.id]);save();startCards()};
+    $('#again').onclick=()=>{K.onlyOpen=false;startCards(false,true)};
+    $('#reset').onclick=()=>{cardPool().forEach(c=>delete S.cards[c.id]);if(S.run)delete S.run[runKey()];save();startCards(false,true)};
     return}
-  const c=K.queue[K.pos];
-  box.innerHTML=`<div class="count"><span>Karte ${K.pos+1} von ${K.queue.length}</span><span>${S.cards[c.id]==='n'?'zuletzt: Nochmal':''}</span></div>
+  const c=K.act[0],last={n:'Nochmal',h:'Halbwegs',g:'Gekonnt'}[S.cards[c.id]];
+  box.innerHTML=`<div class="count"><span>Runde: ${K.act.length}${K.wait.length?' · Pause: '+K.wait.length:''} · Rest: ${K.rest.length}</span><span>${last?'zuletzt: '+last:''}</span></div>
   <div class="card ${K.flip?'flip':''}" id="card" role="button" tabindex="0" aria-label="Karte umdrehen"><div class="in">
    <div class="face"><span class="tp">${esc(partOf(sub,c.topic.p))}${esc(c.topic.t)}${c.n?' · <b class="nt">Mitschrift</b>':''}</span>${c.img&&c.term==='Quizfehler'?`<img class="qimg" src="${c.img}" alt="">`:''}<div class="fq">${esc(c.q)}</div><span class="tap">Antippen zum Umdrehen</span></div>
    <div class="face back"><span class="tp">${esc(c.term)}</span><div class="ans">${c.a}${exNote(c.x)}<span class="src">${esc(c.src)}</span></div></div>
   </div></div>
-  <div class="row"><button class="btn again" id="no" ${K.flip?'':'disabled'}>Nochmal</button><button class="btn known" id="yes" ${K.flip?'':'disabled'}>Gekonnt</button></div>`;
-  const card=$('#card');
-  const flip=()=>{K.flip=!K.flip;card.classList.toggle('flip',K.flip);$('#no').disabled=$('#yes').disabled=!K.flip};
+  <div class="rate"><button class="btn again" data-r="n">Nochmal</button><button class="btn half" data-r="h">Halbwegs gekonnt</button><button class="btn known" data-r="g">Gekonnt</button></div>`;
+  const card=$('#card'),btns=box.querySelectorAll('[data-r]'),lock=()=>btns.forEach(b=>b.disabled=!K.flip);lock();
+  const flip=()=>{K.flip=!K.flip;card.classList.toggle('flip',K.flip);lock()};
   card.addEventListener('click',e=>{if(e.target.tagName==='IMG'&&K.flip)return;flip()});
   card.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();flip()}});
-  $('#yes').onclick=()=>{S.cards[c.id]='g';save();K.pos++;K.flip=false;viewCards()};
-  $('#no').onclick=()=>{S.cards[c.id]='n';save();
-    const back=Math.min(K.queue.length,K.pos+4);K.queue.splice(back,0,c);K.pos++;K.flip=false;viewCards()};
+  btns.forEach(b=>b.onclick=()=>rate(b.dataset.r));
 }
 
 /* ---------- 3 Quiz ---------- */
@@ -565,7 +595,7 @@ function drawEnd(){
   ${R.miss.length?`<h2>Fehlerliste</h2>${R.miss.map(m=>`<div class="mist"><b>${esc(m.z.q)}</b>${m.half?'<span class="ex" style="margin:0 0 6px">teilweise</span><br>':''}${m.z.m==='mc'?`<span style="color:var(--bad)">Deine Antwort: ${esc(m.your)}</span><br>`:''}<span>Richtig: ${right(m.z)}</span><span class="src">${esc(m.z.s)}</span></div>`).join('')}`:''}
   <div class="row" style="margin-top:16px"><button class="btn pri" id="newq">Neues Quiz</button>${R.miss.length?'<button class="btn" id="tocards">Fehler als Karten üben</button>':''}</div>`;
   $('#newq').addEventListener('click',()=>{Q.run=null;viewQuiz()});
-  const tc=$('#tocards');if(tc)tc.addEventListener('click',()=>{Q.run=null;K.deck='wrong';K.queue=[];location.hash='karten'});
+  const tc=$('#tocards');if(tc)tc.addEventListener('click',()=>{Q.run=null;K.deck='wrong';K.started=null;location.hash='karten'});
 }
 
 /* ---------- Bild vergrößern ---------- */
