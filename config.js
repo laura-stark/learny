@@ -12,9 +12,9 @@ window.LEARNY = {
   ],
 
   /* Fächer: id muss zur id in der Datendatei passen.
-     Ohne file = „folgt“. exam = Klausurtermin (JJJJ-MM-TT). */
+     Ohne file = „folgt“. trans = deutsche Übersetzung der Karten (nur bei englischen Fächern). exam = Klausurtermin (JJJJ-MM-TT). */
   subjects: [
-    { id: 'dd',  name: 'Digital Design',      sem: 1, exam: '2027-01-20', file: 'data-dd.js' },
+    { id: 'dd',  name: 'Digital Design',      sem: 1, exam: '2027-01-20', file: 'data-dd.js', trans: 'data-dd-de.js' },
     { id: 'ma',  name: 'Mathe',               sem: 1, exam: '2027-02-04' },
     { id: 'swe', name: 'Softwareentwicklung', sem: 1, exam: '2027-01-27', file: 'data-swe.js' },
     { id: 'de',  name: 'Data Engineering',    sem: 1, exam: '2027-02-05' }

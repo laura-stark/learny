@@ -148,6 +148,9 @@ table.gl td:first-child{font-family:var(--display);width:46%}
 .face.back{transform:rotateY(180deg);background:var(--deep);border-color:var(--deep);-webkit-backdrop-filter:none;backdrop-filter:none;
   --ink:#ffffff;--mute:#e8d6c9;--line:rgb(255 255 255 / 18%);--panel:rgb(255 255 255 / 9%);--acc-ink:#f6b48a;--acc-soft:rgb(255 255 255 / 10%);color:var(--ink)}
 .face.back a{color:#f6b48a}
+.face .fh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.trb{flex:none;margin:-8px -6px -4px 0;min-height:44px;padding:0 14px;border:1px solid currentColor;border-radius:99px;background:none;color:var(--acc-ink);font:14px var(--display);cursor:pointer}
+.face.back .trb{color:var(--on-deep)}
 .face .tp{font:13px var(--display);color:var(--mute)}
 .face .fq{font:400 27px/1.2 var(--display);margin:auto 0;padding:18px 0;letter-spacing:-.01em}
 .face .fq pre{font-size:13px;line-height:1.45;letter-spacing:0;color:var(--ink);margin:14px 0 0}
@@ -209,7 +212,7 @@ a{color:var(--acc-ink)}
 <div class="lb" id="lb" hidden><img alt=""></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script>(window.LEARNY&&window.LEARNY.subjects||[]).forEach(function(s){if(s.file)document.write('<script src="'+s.file+'"><\/script>')})</script>
+<script>(window.LEARNY&&window.LEARNY.subjects||[]).forEach(function(s){[s.file,s.trans].forEach(function(f){if(f)document.write('<script src="'+f+'"><\/script>')})})</script>
 <script>
 {
 /* ---------- Grunddaten ---------- */
@@ -506,8 +509,10 @@ function rate(v){
   const c=K.act.shift();S.cards[c.id]=v;
   if(v==='n')K.act.push(c);else{if(v==='h')K.wait.push({c,due:K.added+ROUND});refill()}
   S.run=S.run||{};S.run[runKey()]={a:K.act.map(x=>x.id),w:K.wait.map(x=>[x.c.id,x.due]),n:K.added};
-  K.flip=false;save();viewCards();
+  K.flip=false;K.de=null;save();viewCards();
 }
+/* Übersetzen: gilt für die einzelne Karte, Vorder- und Rückseite */
+const transOf=c=>(window.TRANS||{})[c.id];
 function drawCard(){
   const box=$('#cardbox');const sub=cur();
   if(K.deck==='wrong'&&!K.act.length&&!cardPool().length){box.innerHTML='<p class="empty">Noch keine Fehler gesammelt. Falsch beantwortete Quizfragen landen automatisch hier.</p>';return}
@@ -516,17 +521,19 @@ function drawCard(){
     $('#again').onclick=()=>{K.onlyOpen=false;startCards(false,true)};
     $('#reset').onclick=()=>{cardPool().forEach(c=>delete S.cards[c.id]);if(S.run)delete S.run[runKey()];save();startCards(false,true)};
     return}
-  const c=K.act[0],last={n:'Nochmal',h:'Halbwegs',g:'Gekonnt'}[S.cards[c.id]];
+  const c=K.act[0],tr=transOf(c),de=!!tr&&K.de===c.id,
+    tb=tr?`<button class="trb" type="button" lang="de">${de?'Original':'Übersetzen'}</button>`:'',last={n:'Nochmal',h:'Halbwegs',g:'Gekonnt'}[S.cards[c.id]];
   box.innerHTML=`<div class="count"><span>Runde: ${K.act.length}${K.wait.length?' · Pause: '+K.wait.length:''} · Rest: ${K.rest.length}</span><span>${last?'zuletzt: '+last:''}</span></div>
   <div class="card ${K.flip?'flip':''}" id="card" role="button" tabindex="0" aria-label="Karte umdrehen"><div class="in">
-   <div class="face"><span class="tp">${esc(partOf(sub,c.topic.p))}${esc(c.topic.t)}${c.n?' · <b class="nt">Mitschrift</b>':''}</span>${c.img&&c.term==='Quizfehler'?`<img class="qimg" src="${c.img}" alt="">`:''}<div class="fq">${esc(c.q)}${codeQ(c)}</div><span class="tap">Antippen zum Umdrehen</span></div>
-   <div class="face back"><span class="tp">${esc(c.term)}</span><div class="ans">${c.a}${exNote(c.x)}<span class="src">${esc(c.src)}</span></div></div>
+   <div class="face"${de?' lang="de"':''}><div class="fh"><span class="tp">${esc(partOf(sub,c.topic.p))}${esc(c.topic.t)}${c.n?' · <b class="nt">Mitschrift</b>':''}</span>${tb}</div>${c.img&&c.term==='Quizfehler'?`<img class="qimg" src="${c.img}" alt="">`:''}<div class="fq">${esc(de?tr[0]:c.q)}${codeQ(c)}</div><span class="tap">Antippen zum Umdrehen</span></div>
+   <div class="face back"${de?' lang="de"':''}><div class="fh"><span class="tp">${esc(c.term)}</span>${tb}</div><div class="ans">${de?tr[1]:c.a}${exNote(c.x)}<span class="src">${esc(c.src)}</span></div></div>
   </div></div>
   <div class="rate"><button class="btn again" data-r="n">Nochmal</button><button class="btn half" data-r="h">Halbwegs gekonnt</button><button class="btn known" data-r="g">Gekonnt</button></div>`;
-  const card=$('#card'),btns=box.querySelectorAll('[data-r]'),lock=()=>btns.forEach(b=>b.disabled=!K.flip);lock();
+  const card=$('#card'),btns=box.querySelectorAll('[data-r]'),trs=[...box.querySelectorAll('.trb')],lock=()=>{btns.forEach(b=>b.disabled=!K.flip);trs.forEach((b,i)=>b.tabIndex=i===+!!K.flip?0:-1)};lock();
+  trs.forEach((b,i)=>b.addEventListener('click',e=>{e.stopPropagation();K.de=de?null:c.id;drawCard();box.querySelectorAll('.trb')[i].focus({preventScroll:true})}));
   const flip=()=>{K.flip=!K.flip;card.classList.toggle('flip',K.flip);lock()};
   card.addEventListener('click',e=>{if(e.target.tagName==='IMG'&&K.flip)return;flip()});
-  card.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();flip()}});
+  card.addEventListener('keydown',e=>{if(e.target!==card)return;if(e.key===' '||e.key==='Enter'){e.preventDefault();flip()}});
   btns.forEach(b=>b.onclick=()=>rate(b.dataset.r));
 }
 
