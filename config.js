@@ -16,10 +16,10 @@ window.LEARNY = {
   subjects: [
     { id: 'dd',  name: 'Digital Design',      sem: 1, exam: '2027-01-20', file: 'data-dd.js' },
     { id: 'ma',  name: 'Mathe',               sem: 1, exam: '2027-02-04' },
-    { id: 'swe', name: 'Softwareentwicklung', sem: 1, exam: '2027-01-20' },
+    { id: 'swe', name: 'Softwareentwicklung', sem: 1, exam: '2027-01-27', file: 'data-swe.js' },
     { id: 'de',  name: 'Data Engineering',    sem: 1, exam: '2027-02-05' }
   ],
 
   /* Beispiel-Suchwörter im Suchfeld */
-  searchHint: 'z. B. Weißraum, sitemap, 404'
+  searchHint: 'z. B. Weißraum, 404, Schleife'
 };

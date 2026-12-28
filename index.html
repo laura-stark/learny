@@ -150,6 +150,7 @@ table.gl td:first-child{font-family:var(--display);width:46%}
 .face.back a{color:#f6b48a}
 .face .tp{font:13px var(--display);color:var(--mute)}
 .face .fq{font:400 27px/1.2 var(--display);margin:auto 0;padding:18px 0;letter-spacing:-.01em}
+.face .fq pre{font-size:13px;line-height:1.45;letter-spacing:0;color:var(--ink);margin:14px 0 0}
 .face .tap{font:14px var(--display);color:var(--mute);text-align:center}
 .face .ans{padding:10px 0 0}
 .count{font:14px var(--display);color:var(--mute);display:flex;justify-content:space-between}
@@ -410,7 +411,7 @@ function renderResults(){
   ${ed?(()=>{const n=daysTo(pe.exam);const big=n>0?String(n):n===0?"Heute":"–";const lbl=n>1?"Tage bis zur Klausur":n===1?"Tag bis zur Klausur":n===0?"ist die Klausur":"Klausur vorbei";return `<div class="hero glass"><div><div class="big">${big}</div><div class="lbl">${lbl}</div></div><div class="side">${esc(ed.toLocaleDateString("de-AT",{weekday:"short",day:"2-digit",month:"2-digit"}))}<small>${esc(pe.name)}</small></div></div>`})():""}
   ${(()=>{const ex=PLANNED.filter(p=>p.sem==S.sem&&p.exam);return ex.length?`<details class="topic"><summary><b>Klausurtermine</b><span>${esc(semOf(S.sem).name)}</span></summary><div class="info"><table class="dates">${ex.sort((a,b)=>a.exam.localeCompare(b.exam)).map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(fmtDate(p.exam))}</td><td>${esc(inDays(daysTo(p.exam)))}</td></tr>`).join('')}</table></div></details>`:''})()}
   ${sub.info&&sub.info.length?`<details class="topic"><summary><b>Klausur-Infos</b><span>Aufbau & Gewichtung</span></summary><div class="info"><ul>${sub.info.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div></details>`:''}
-  <h2>Typische Klausurfragen</h2><p class="hint">Markiert in Folien oder Mitschrift („important for exam“, „Questions for Klausur“).</p>
+  <h2>Typische Klausurfragen</h2><p class="hint">${esc(sub.examHint||'Markiert in Folien oder Mitschrift („important for exam“, „Questions for Klausur“).')}</p>
   <div class="glass">${exam.map(e=>entryHTML(e)).join('')}</div>
   <h2>Wissen nach Thema</h2>
   ${tops.map(t=>`<details class="topic"><summary><b>${esc(t.t)}<span class="who">${esc(partOf(sub,t.p))}${esc(t.s||'')}</span></b><span>${t.e.length}</span></summary>${list.filter(e=>e.topic===t).map(e=>entryHTML(e)).join('')}</details>`).join('')}
@@ -436,13 +437,15 @@ function pick(sub,deck,kind){
 const useNotes=k=>!S.opt||S.opt[k]!==0;
 const setNotes=(k,on)=>{S.opt=Object.assign({cards:1,quiz:1},S.opt);S.opt[k]=on?1:0;save()};
 const noteBox=(id,on,txt,n)=>`<label class="row" style="margin:6px 0 4px;font-size:15px;gap:8px"><input type="checkbox" id="${id}" ${on?'checked':''} style="width:20px;height:20px;accent-color:var(--acc)"> ${txt} <span class="hint" style="margin:0">(${n})</span></label>`;
+/* Code, auf den sich eine Quizfrage bezieht */
+const codeQ=z=>z.cq?`<pre><code>${esc(z.cq)}</code></pre>`:'';
 /* Fehler aus dem Quiz als Karte */
 function quizAsCard(z){
   let back='';
   if(z.m==='mc')back=`<p><b>${esc(z.o[0])}</b></p>`;
   else if(z.m==='code')back=`<pre><code>${esc(z.c)}</code></pre>`;
   else back=`<ul>${z.p.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`;
-  return {id:z.id,topic:z.topic,n:z.n,term:'Quizfehler',q:z.q,a:(z.i?`<img src="${z.i}" alt="">`:'')+back,src:z.s,x:0,img:z.i};
+  return {id:z.id,topic:z.topic,n:z.n,term:'Quizfehler',q:z.q,a:(z.i?`<img src="${z.i}" alt="">`:'')+back,src:z.s,x:0,img:z.i,cq:z.cq};
 }
 
 /* ---------- 2 Karteikarten ---------- */
@@ -516,7 +519,7 @@ function drawCard(){
   const c=K.act[0],last={n:'Nochmal',h:'Halbwegs',g:'Gekonnt'}[S.cards[c.id]];
   box.innerHTML=`<div class="count"><span>Runde: ${K.act.length}${K.wait.length?' · Pause: '+K.wait.length:''} · Rest: ${K.rest.length}</span><span>${last?'zuletzt: '+last:''}</span></div>
   <div class="card ${K.flip?'flip':''}" id="card" role="button" tabindex="0" aria-label="Karte umdrehen"><div class="in">
-   <div class="face"><span class="tp">${esc(partOf(sub,c.topic.p))}${esc(c.topic.t)}${c.n?' · <b class="nt">Mitschrift</b>':''}</span>${c.img&&c.term==='Quizfehler'?`<img class="qimg" src="${c.img}" alt="">`:''}<div class="fq">${esc(c.q)}</div><span class="tap">Antippen zum Umdrehen</span></div>
+   <div class="face"><span class="tp">${esc(partOf(sub,c.topic.p))}${esc(c.topic.t)}${c.n?' · <b class="nt">Mitschrift</b>':''}</span>${c.img&&c.term==='Quizfehler'?`<img class="qimg" src="${c.img}" alt="">`:''}<div class="fq">${esc(c.q)}${codeQ(c)}</div><span class="tap">Antippen zum Umdrehen</span></div>
    <div class="face back"><span class="tp">${esc(c.term)}</span><div class="ans">${c.a}${exNote(c.x)}<span class="src">${esc(c.src)}</span></div></div>
   </div></div>
   <div class="rate"><button class="btn again" data-r="n">Nochmal</button><button class="btn half" data-r="h">Halbwegs gekonnt</button><button class="btn known" data-r="g">Gekonnt</button></div>`;
@@ -533,7 +536,7 @@ const typeOf=z=>z.i&&z.m==='mc'?'img':z.m==='mc'?'mc':z.m;
 function viewQuiz(){
   const sub=cur();prep(sub);
   if(Q.run)return drawQ();
-  const all=pick(sub,Q.deck,'quiz');
+  const all=pick(sub,Q.deck,'quiz'),wr=pick(sub,'wrong','quiz');
   const avail=useNotes('quiz')?all:all.filter(z=>!z.n);
   const pool=avail.filter(z=>Q.types[typeOf(z)]);
   const lbl={mc:'Multiple Choice',img:'Bildfragen',open:'Offene Fragen',code:'Code schreiben'};
@@ -543,12 +546,12 @@ function viewQuiz(){
   <div class="field"><span>Fragetypen</span><div class="chips" style="flex-wrap:wrap;padding:0">${Object.keys(lbl).map(k=>`<button class="chip" data-t="${k}" aria-pressed="${!!Q.types[k]}">${lbl[k]} <span style="opacity:.6">${avail.filter(z=>typeOf(z)===k).length}</span></button>`).join('')}</div></div>
   ${noteBox('notesQ',useNotes('quiz'),'Mitschrift-Fragen einbeziehen',all.filter(z=>z.n).length)}
   <button class="btn pri" id="go" style="width:100%" ${pool.length?'':'disabled'}>${pool.length?`Quiz starten · ${Math.min(15,pool.length)} Fragen`:'Keine Fragen in dieser Auswahl'}</button>
-  ${Object.keys(S.wrong).length?`<p class="hint" style="margin-top:16px">${Object.keys(S.wrong).length} Fragen in „Meine Fehler“. <a href="#" id="clrw">Liste leeren</a></p>`:''}`;
+  ${wr.length?`<p class="hint" style="margin-top:16px">${wr.length} Fragen in „Meine Fehler“. <a href="#" id="clrw">Liste leeren</a></p>`:''}`;
   $('#qdeck').addEventListener('change',e=>{Q.deck=e.target.value;viewQuiz()});
   $('#notesQ').addEventListener('change',e=>{setNotes('quiz',e.target.checked);viewQuiz()});
   document.querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>{Q.types[b.dataset.t]=Q.types[b.dataset.t]?0:1;viewQuiz()}));
   $('#go').addEventListener('click',()=>{Q.run={qs:shuffle(pool).slice(0,15).map(z=>Object.assign({},z,{opts:z.o?shuffle(z.o):null})),i:0,score:0,miss:[],done:false,state:null};drawQ()});
-  const cw=$('#clrw');if(cw)cw.addEventListener('click',e=>{e.preventDefault();S.wrong={};save();viewQuiz()});
+  const cw=$('#clrw');if(cw)cw.addEventListener('click',e=>{e.preventDefault();wr.forEach(z=>delete S.wrong[z.id]);save();viewQuiz()});
 }
 function drawQ(){
   const R=Q.run,sub=cur();
@@ -576,7 +579,7 @@ function drawQ(){
   $('#view').innerHTML=`<div class="qhead"><span>Frage ${R.i+1} von ${R.qs.length} · ${esc(z.topic.t)}</span><span>${R.score.toString().replace('.',',')} Pkt.</span></div>
   <div class="bar"><i style="width:${(R.i+(answered?1:0))/R.qs.length*100}%;background:var(--acc)"></i></div>
   ${z.i?`<img class="qimg" src="${z.i}" alt="Abbildung zur Frage">`:''}
-  <div class="qq">${esc(z.q)}</div>${body}
+  <div class="qq">${esc(z.q)}</div>${codeQ(z)}${body}
   ${answered?`<button class="btn pri" id="next" style="width:100%">${R.i+1<R.qs.length?'Weiter':'Auswertung'}</button>`:''}
   <p style="text-align:center;margin-top:18px"><button class="btn ghost" id="quit">Quiz abbrechen</button></p>`;
   document.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>{const k=+b.dataset.k;const ok=z.opts[k]===z.o[0];
@@ -592,7 +595,7 @@ function drawEnd(){
   const right=z=>z.m==='mc'?esc(z.o[0]):z.m==='code'?`<pre><code>${esc(z.c)}</code></pre>`:`<ul style="margin:4px 0;padding-left:18px">${z.p.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`;
   $('#view').innerHTML=`<p class="hint" style="margin-top:8px">Ergebnis</p><div class="score">${String(R.score).replace('.',',')} / ${R.qs.length}</div><p class="hint">${pct} % · ${R.miss.length?R.miss.length+' Fehler, gespeichert unter „Meine Fehler“':'Keine Fehler'}</p>
   <div class="bar" style="margin:10px 0 22px"><i style="width:${pct}%;background:var(--ok)"></i></div>
-  ${R.miss.length?`<h2>Fehlerliste</h2>${R.miss.map(m=>`<div class="mist"><b>${esc(m.z.q)}</b>${m.half?'<span class="ex" style="margin:0 0 6px">teilweise</span><br>':''}${m.z.m==='mc'?`<span style="color:var(--bad)">Deine Antwort: ${esc(m.your)}</span><br>`:''}<span>Richtig: ${right(m.z)}</span><span class="src">${esc(m.z.s)}</span></div>`).join('')}`:''}
+  ${R.miss.length?`<h2>Fehlerliste</h2>${R.miss.map(m=>`<div class="mist"><b>${esc(m.z.q)}</b>${codeQ(m.z)}${m.half?'<span class="ex" style="margin:0 0 6px">teilweise</span><br>':''}${m.z.m==='mc'?`<span style="color:var(--bad)">Deine Antwort: ${esc(m.your)}</span><br>`:''}<span>Richtig: ${right(m.z)}</span><span class="src">${esc(m.z.s)}</span></div>`).join('')}`:''}
   <div class="row" style="margin-top:16px"><button class="btn pri" id="newq">Neues Quiz</button>${R.miss.length?'<button class="btn" id="tocards">Fehler als Karten üben</button>':''}</div>`;
   $('#newq').addEventListener('click',()=>{Q.run=null;viewQuiz()});
   const tc=$('#tocards');if(tc)tc.addEventListener('click',()=>{Q.run=null;K.deck='wrong';K.started=null;location.hash='karten'});
@@ -603,7 +606,10 @@ document.addEventListener('click',e=>{const im=e.target.closest('.ans img,.qimg'
 $('#lb').addEventListener('click',()=>{$('#lb').hidden=true});
 
 /* ---------- Navigation (Hash) ---------- */
+let lastSubj=null;
 function route(){
+  if(lastSubj!==null&&lastSubj!==S.subj){K.deck=Q.deck='all';K.started=null;Q.run=null;query=''} /* Fachwechsel: Auswahl zurücksetzen */
+  lastSubj=S.subj;
   const v=['nachschlagen','karten','quiz'].includes(location.hash.slice(1))?location.hash.slice(1):'nachschlagen';
   document.querySelectorAll('nav.tabs a').forEach(a=>a.setAttribute('aria-current',a.dataset.v===v?'page':'false'));
   if(!cur()){$('#view').innerHTML='<p class="empty">Für dieses Fach ist noch kein Material hinterlegt.</p>';return}
